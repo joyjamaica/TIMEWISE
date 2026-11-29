@@ -20,7 +20,10 @@
             </div>
         </form>
 
-        <form method="POST" action="{{ route('logout') }}">
+        <form method="POST" action="{{ route('logout') }}"
+            data-loading-title="Stepping away for now?"
+            data-loading-subtitle="Take a breather, recharge, and pick right back up whenever you're ready."
+            data-loading-status="Saving your workspace">
             @csrf
 
             <button type="submit" class="underline text-sm text-gray-600 hover:text-gray-900 rounded-md focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
