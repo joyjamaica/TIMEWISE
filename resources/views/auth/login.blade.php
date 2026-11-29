@@ -13,92 +13,11 @@
 
     <!-- Custom Auth Stylesheet -->
     <link rel="stylesheet" href="{{ asset('css/auth.css') }}?v=3.9">
-
-    <!-- Custom Cube Loading Animation Styles -->
-    <style>
-        /* Full-Screen Dark Translucent Overlay */
-        #loadingOverlay {
-            background-color: rgba(26, 18, 11, 0.85); /* Dark espresso theme backdrop */
-            backdrop-filter: blur(4px);
-            transition: opacity 0.3s ease-in-out;
-            z-index: 9999;
-        }
-
-        /* Circular Orbital Track Container */
-        .cube-loader-wrapper {
-            position: relative;
-            width: 90px;
-            height: 90px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        /* Faint Circular Orbit Line */
-        .cube-loader-wrapper::before {
-            content: '';
-            position: absolute;
-            width: 70px;
-            height: 70px;
-            border: 2px dashed rgba(213, 206, 163, 0.3); /* Taupe accent ring */
-            border-radius: 50%;
-        }
-
-        /* Rotating Orbit Frame */
-        .orbit-container {
-            width: 70px;
-            height: 70px;
-            position: absolute;
-            animation: orbitRotate 1.6s cubic-bezier(0.5, 0, 0.5, 1) infinite;
-        }
-
-        /* The Cube moving in a circular path */
-        .moving-cube {
-            width: 20px;
-            height: 20px;
-            background-color: #d5cea3; /* Taupe accent color */
-            border-radius: 4px;
-            position: absolute;
-            top: -10px;
-            left: calc(50% - 10px);
-            box-shadow: 0 0 15px rgba(213, 206, 163, 0.8);
-            animation: cubeSelfSpin 1.6s ease-in-out infinite;
-        }
-
-        /* Keyframes for circular orbital motion */
-        @keyframes orbitRotate {
-            0% {
-                transform: rotate(0deg);
-            }
-            100% {
-                transform: rotate(360deg);
-            }
-        }
-
-        /* Keyframes for cube rotation and pulse scaling */
-        @keyframes cubeSelfSpin {
-            0%, 100% {
-                transform: rotate(0deg) scale(1);
-            }
-            50% {
-                transform: rotate(180deg) scale(1.25);
-                background-color: #3c2a21; /* Espresso highlight */
-                box-shadow: 0 0 20px rgba(213, 206, 163, 1);
-            }
-        }
-    </style>
+    <link rel="stylesheet" href="{{ asset('css/request-loading.css') }}">
 </head>
 <body>
 
-    <!-- Circular Cube Loading Overlay -->
-    <div id="loadingOverlay" class="d-none position-fixed top-0 start-0 w-100 h-100 flex-column align-items-center justify-content-center">
-        <div class="cube-loader-wrapper mb-3">
-            <div class="orbit-container">
-                <div class="moving-cube"></div>
-            </div>
-        </div>
-        <div class="text-light fw-semibold text-uppercase small tracking-wider">Signing In...</div>
-    </div>
+    @include('components.request-loading-overlay')
 
     <div class="container-fluid p-0 vh-100">
         <div class="row g-0 h-100">
@@ -221,6 +140,7 @@
                             <div class="mt-3">
                                 <a href="{{ route('google.login') }}"
                                    id="googleBtn"
+                                   data-request-loading
                                    class="google-login-btn w-100 py-2 fw-semibold d-flex align-items-center justify-content-center gap-2">
 
                                     <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
@@ -299,47 +219,6 @@
             }
         }
 
-        // Handle delayed loading animation trigger (1 second delay)
-        const loginForm = document.getElementById('loginForm');
-        const googleBtn = document.getElementById('googleBtn');
-        const loadingOverlay = document.getElementById('loadingOverlay');
-
-        let isSubmitting = false;
-
-        if (loginForm) {
-            loginForm.addEventListener('submit', function (e) {
-                if (!isSubmitting) {
-                    e.preventDefault();
-                    isSubmitting = true;
-
-                    // Display loading overlay
-                    loadingOverlay.classList.remove('d-none');
-                    loadingOverlay.classList.add('d-flex');
-
-                    // Wait 1000ms (1 second) to display the loading feature before submitting
-                    setTimeout(function () {
-                        loginForm.submit();
-                    }, 2000);
-                }
-            });
-        }
-
-        if (googleBtn) {
-            googleBtn.addEventListener('click', function (e) {
-                e.preventDefault();
-                const targetUrl = this.getAttribute('href');
-
-                // Display loading overlay
-                loadingOverlay.classList.remove('d-none');
-                loadingOverlay.classList.add('d-flex');
-
-                // Wait 1000ms (1 second) before redirecting to Google OAuth
-                setTimeout(function () {
-                    window.location.href = targetUrl;
-                }, 1000);
-            });
-        }
-
         @if(session('success'))
             document.addEventListener('DOMContentLoaded', function () {
                 const modalElement = document.getElementById('successModal');
@@ -351,6 +230,7 @@
             });
         @endif
     </script>
+    <script src="{{ asset('js/request-loading.js') }}" defer></script>
 
 </body>
 </html>
