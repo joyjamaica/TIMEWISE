@@ -43,23 +43,6 @@ class AnalyticsController extends Controller
                 ->sum('duration_seconds');
         }
 
-        $scheduleRecord = DB::table('calendar_schedules')->where('user_id', $userId)->first();
-        $schedule = $scheduleRecord ? json_decode($scheduleRecord->schedule, true) : [];
-        $subjectSeconds = [];
-        foreach ((array) $schedule as $event) {
-            $subject = trim($event['subject'] ?? $event['title'] ?? 'Uncategorized');
-            $start = isset($event['startTime']) ? strtotime($event['startTime']) : false;
-            $end = isset($event['endTime']) ? strtotime($event['endTime']) : false;
-            if ($start && $end && $end > $start) {
-                $subjectSeconds[$subject] = ($subjectSeconds[$subject] ?? 0) + ($end - $start);
-            }
-        }
-        arsort($subjectSeconds);
-        $subjectEffort = collect($subjectSeconds)->take(5)->map(fn ($seconds, $subject) => [
-            'subject' => $subject,
-            'hours' => round($seconds / 3600, 1),
-        ])->values();
-
         $milestones = [
             ['title' => 'First Step', 'description' => 'Complete your first task', 'unlocked' => $completed >= 1, 'icon' => '✦'],
             ['title' => '3-Day Streak', 'description' => 'Stay consistent for 3 days', 'unlocked' => $bestStreak >= 3, 'icon' => '3'],
@@ -70,7 +53,7 @@ class AnalyticsController extends Controller
         return view('analytics.index', compact(
             'total', 'completed', 'completionRate', 'focusSeconds', 'activeSession',
             'currentStreak', 'bestStreak', 'dailyCompletions', 'dailyFocus',
-            'subjectEffort', 'milestones'
+            'milestones'
         ));
     }
 
