@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use Carbon\Carbon;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class MatrixController extends Controller
 {
@@ -16,6 +18,7 @@ class MatrixController extends Controller
     {
         $tasks = DB::table('tasks')
             ->where('user_id', Auth::id())
+            ->tap(fn (Builder $query) => $this->orderByPriorityAndDueDate($query))
             ->get();
 
         return view('matrix', compact('tasks'));
@@ -46,7 +49,7 @@ class MatrixController extends Controller
                 $gridStart->copy()->startOfDay()->toDateTimeString(),
                 $gridEnd->copy()->endOfDay()->toDateTimeString(),
             ])
-            ->orderBy('due_date', 'asc')
+            ->tap(fn (Builder $query) => $this->orderByPriorityAndDueDate($query))
             ->get();
 
         $tasksByDate = $tasks->groupBy(function ($task) {
@@ -145,14 +148,20 @@ class MatrixController extends Controller
     public function toggleComplete($id)
     {
         $task = $this->findOwnedTask($id);
+        $completed = ! $task->is_completed;
+        $changes = [
+            'is_completed' => $completed,
+            'updated_at' => now(),
+        ];
+
+        if (Schema::hasColumn('tasks', 'completed_at')) {
+            $changes['completed_at'] = $completed ? now() : null;
+        }
 
         DB::table('tasks')
             ->where('id', $id)
             ->where('user_id', Auth::id())
-            ->update([
-                'is_completed' => !$task->is_completed,
-                'updated_at' => now(),
-            ]);
+            ->update($changes);
 
         return redirect()->back();
     }
@@ -170,5 +179,13 @@ class MatrixController extends Controller
         }
 
         return $task;
+    }
+
+    private function orderByPriorityAndDueDate(Builder $query): void
+    {
+        $query->orderByRaw("CASE LOWER(priority) WHEN 'high' THEN 0 WHEN 'medium' THEN 1 WHEN 'low' THEN 2 ELSE 3 END")
+            ->orderByRaw('CASE WHEN due_date IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('due_date')
+            ->orderBy('id');
     }
 }
