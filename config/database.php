@@ -2,6 +2,12 @@
 
 use Illuminate\Support\Str;
 
+$mysqlSslCa = env('MYSQL_ATTR_SSL_CA');
+
+if (!$mysqlSslCa && PHP_OS_FAMILY !== 'Windows') {
+    $mysqlSslCa = '/etc/ssl/certs/ca-certificates.crt';
+}
+
 return [
 
     /*
@@ -59,7 +65,7 @@ return [
             'strict' => true,
             'engine' => null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-               PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
+                PDO::MYSQL_ATTR_SSL_CA => $mysqlSslCa,
             ]) : [],
         ],
 
