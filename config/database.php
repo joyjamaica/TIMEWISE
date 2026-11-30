@@ -4,8 +4,20 @@ use Illuminate\Support\Str;
 
 $mysqlSslCa = env('MYSQL_ATTR_SSL_CA');
 
-if (!$mysqlSslCa && PHP_OS_FAMILY !== 'Windows') {
-    $mysqlSslCa = '/etc/ssl/certs/ca-certificates.crt';
+if (PHP_OS_FAMILY !== 'Windows') {
+    $systemCaBundle = '/etc/ssl/certs/ca-certificates.crt';
+
+    if (!$mysqlSslCa || !is_file($mysqlSslCa) || !is_readable($mysqlSslCa)) {
+        if ($mysqlSslCa) {
+            error_log('MYSQL_ATTR_SSL_CA is not readable in this container; using the system CA bundle.');
+        }
+
+        if (!is_file($systemCaBundle) || !is_readable($systemCaBundle)) {
+            throw new RuntimeException('The system MySQL SSL CA bundle is missing or unreadable.');
+        }
+
+        $mysqlSslCa = $systemCaBundle;
+    }
 }
 
 return [
