@@ -49,10 +49,7 @@
     min-width: 0;
     min-height: 100vh;
 
-    background-image:
-        linear-gradient(rgba(193, 141, 102, .06) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(193, 141, 102, .06) 1px, transparent 1px);
-
+    background-image: var(--tw-page-grid);
     background-size: 28px 28px;
 }
 

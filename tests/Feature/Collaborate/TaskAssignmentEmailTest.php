@@ -2,13 +2,14 @@
 
 namespace Tests\Feature\Collaborate;
 
+use App\Mail\TaskAssignedMail;
 use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\TeamTask;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Client\Request;
-use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class TaskAssignmentEmailTest extends TestCase
@@ -24,12 +25,6 @@ class TaskAssignmentEmailTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-
-        config([
-            'services.brevo.api_key' => 'test-api-key',
-            'services.brevo.sender_email' => 'notifications@example.test',
-            'services.brevo.sender_name' => 'TIMEWISE',
-        ]);
 
         $this->owner = User::factory()->create();
         $this->assignee = User::factory()->create();
@@ -54,9 +49,7 @@ class TaskAssignmentEmailTest extends TestCase
 
     public function test_task_assignment_sends_a_brevo_email(): void
     {
-        Http::fake([
-            'https://api.brevo.com/v3/smtp/email' => Http::response(['messageId' => 'email-123'], 201),
-        ]);
+        Mail::fake();
 
         $response = $this->actingAs($this->owner)->post(
             route('collaborate.tasks.store', $this->team),
@@ -71,19 +64,16 @@ class TaskAssignmentEmailTest extends TestCase
             'assignee_id' => $this->assignee->id,
         ]);
 
-        Http::assertSent(function (Request $request) {
-            return $request->url() === 'https://api.brevo.com/v3/smtp/email'
-                && $request->hasHeader('api-key', 'test-api-key')
-                && $request['to'][0]['email'] === $this->assignee->email
-                && $request['subject'] === 'You have been assigned a task: Review notes';
+        Mail::assertSent(TaskAssignedMail::class, function (TaskAssignedMail $mail) {
+            return $mail->hasTo($this->assignee->email)
+                && $mail->subject === 'You have been assigned a task: Review notes'
+                && $mail->task->team->name === $this->team->name;
         });
     }
 
     public function test_email_is_sent_when_assignee_changes_but_not_for_other_edits(): void
     {
-        Http::fake([
-            'https://api.brevo.com/v3/smtp/email' => Http::response(['messageId' => 'email-123'], 201),
-        ]);
+        Mail::fake();
 
         $task = $this->team->tasks()->create($this->taskData([
             'created_by' => $this->owner->id,
@@ -102,14 +92,35 @@ class TaskAssignmentEmailTest extends TestCase
             ])
         )->assertRedirect();
 
-        Http::assertSentCount(1);
+        Mail::assertSent(TaskAssignedMail::class, 1);
     }
 
-    public function test_assignment_is_saved_and_failure_is_reported_when_brevo_rejects_email(): void
+    public function test_assignment_email_renders_the_branded_task_details_safely(): void
     {
-        Http::fake([
-            'https://api.brevo.com/v3/smtp/email' => Http::response(['message' => 'Rejected'], 400),
-        ]);
+        $task = $this->team->tasks()->create($this->taskData([
+            'title' => '<script>alert(1)</script>',
+            'description' => "Review the chapter notes.\nBring questions.",
+            'created_by' => $this->owner->id,
+        ]));
+
+        $html = (new TaskAssignedMail($task, $this->assignee))->render();
+
+        $this->assertStringContainsString('TIMEWISE', $html);
+        $this->assertStringContainsString('Team task assignment', $html);
+        $this->assertStringContainsString('Study Team', $html);
+        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $html);
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
+        $this->assertStringContainsString('December 10, 2026', $html);
+        $this->assertStringContainsString('Open TIMEWISE', $html);
+        $this->assertStringContainsString('Bring questions.', $html);
+    }
+
+    public function test_assignment_is_saved_and_failure_is_reported_when_mailer_fails(): void
+    {
+        Mail::shouldReceive('send')
+            ->once()
+            ->with(\Mockery::type(TaskAssignedMail::class))
+            ->andThrow(new TransportException('SMTP authentication failed.'));
 
         $this->actingAs($this->owner)->post(
             route('collaborate.tasks.store', $this->team),

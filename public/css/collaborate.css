@@ -3,7 +3,7 @@
   --clb-bg: var(--tw-bg); --clb-surface: var(--tw-card); --clb-col: var(--tw-peach-soft); --clb-line: var(--tw-line);
   --clb-ink: var(--tw-ink); --clb-muted: var(--tw-muted); --clb-brown: var(--tw-clay); --clb-deep: var(--tw-brown); --clb-dark: var(--tw-brown-deep);
   --clb-soft: var(--tw-peach-soft);
-  color: var(--clb-ink); background: var(--clb-bg);
+  color: var(--clb-ink); background: transparent;
   max-width: none; margin: 0; padding: 32px clamp(16px, 2.5vw, 40px) 48px; border-radius: 24px;
   font-family: var(--tw-font);
 }
@@ -110,8 +110,12 @@
 
 .clb-task { background: var(--clb-surface); border: 1px solid var(--clb-line); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 8px; cursor: grab; }
 .clb-task:active { cursor: grabbing; }
+.clb-task--not-draggable, .clb-task--not-draggable:active { cursor: default; }
 .clb-task.is-dragging { opacity: .45; }
 .clb-task.is-updating { opacity: .65; }
+.clb-task__top { display: flex; justify-content: space-between; align-items: center; }
+.clb-task__drag-handle { padding: 0 2px; color: var(--clb-muted); font-size: 19px; line-height: 1; cursor: grab; user-select: none; }
+.clb-task__drag-handle:active { cursor: grabbing; }
 .clb-task h4 { margin: 4px 0 0; font-size: 15px; font-weight: 600; }
 .clb-task p { margin: 0; color: var(--clb-muted); font-size: 12px; }
 .clb-task__foot { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 12px; color: var(--clb-muted); }
