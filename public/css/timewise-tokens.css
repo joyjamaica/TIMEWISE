@@ -27,9 +27,29 @@
     --tw-red-bg: #f9e0dc;
     --tw-red: #b6523f;
 
+    /* Shared subtle grid used behind app and guest pages. */
+    --tw-page-grid:
+        linear-gradient(rgba(193, 141, 102, .06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(193, 141, 102, .06) 1px, transparent 1px);
+
     /* Font */
     --tw-font: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 /* Cream page background instead of plain white (any layout grid lines stay visible on top). */
 html, body { background-color: var(--tw-bg); }
+
+.tw-guest-grid,
+body.tw-auth-grid {
+    background-color: var(--tw-bg);
+    background-image: var(--tw-page-grid);
+    background-size: 28px 28px;
+}
+
+body.tw-auth-grid .form-panel {
+    background-image:
+        linear-gradient(rgba(193, 141, 102, .06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(193, 141, 102, .06) 1px, transparent 1px),
+        linear-gradient(135deg, #fff2df 0%, #f8ead9 50%, #ffe0b2 100%);
+    background-size: 28px 28px, 28px 28px, 100% 100%;
+}
