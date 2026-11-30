@@ -18,6 +18,18 @@ class AuthenticationTest extends TestCase
         $response->assertStatus(200);
     }
 
+    public function test_login_screen_uses_https_urls_behind_a_tls_terminating_proxy(): void
+    {
+        $response = $this->withHeaders([
+            'X-Forwarded-Host' => 'timewise.example',
+            'X-Forwarded-Proto' => 'https',
+            'X-Forwarded-Port' => '443',
+        ])->get('/login');
+
+        $response->assertSee('href="https://timewise.example/css/auth.css?v=3.9"', false);
+        $response->assertSee('action="https://timewise.example/login"', false);
+    }
+
     public function test_users_can_authenticate_using_the_login_screen(): void
     {
         $user = User::factory()->create();
