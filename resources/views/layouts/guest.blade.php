@@ -13,6 +13,7 @@
 
         <!-- Scripts -->
         <link rel="stylesheet" href="{{ mix('css/app.css') }}">
+        <link rel="stylesheet" href="{{ asset('css/request-loading.css') }}">
         <script src="{{ mix('js/app.js') }}" defer></script>
     </head>
     <body class="font-sans text-gray-900 antialiased">
@@ -27,5 +28,7 @@
                 {{ $slot }}
             </div>
         </div>
+        @include('components.request-loading-overlay')
+        <script src="{{ asset('js/request-loading.js') }}" defer></script>
     </body>
 </html>

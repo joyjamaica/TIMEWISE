@@ -1,7 +1,14 @@
  @props(['task', 'team'])
 @php [$label, $tone] = $task->badge(); @endphp
 
-<article class="clb-task">
+<article
+    class="clb-task"
+    draggable="true"
+    data-task-id="{{ $task->id }}"
+    data-task-status="{{ $task->status }}"
+    data-status-url="{{ route('collaborate.tasks.status', [$team, $task]) }}"
+    title="Drag this task to another status"
+>
     <span class="clb-badge clb-badge--{{ $tone }}">{{ $label }}</span>
     <h4>{{ $task->title }}</h4>
 
@@ -26,7 +33,7 @@
 
             <label class="sr-only" for="status-{{ $task->id }}">Status</label>
 
-            <select id="status-{{ $task->id }}" name="status" onchange="this.form.submit()">
+            <select id="status-{{ $task->id }}" name="status" onchange="this.form.requestSubmit()">
                 @foreach (\App\Models\TeamTask::STATUSES as $value => $text)
                     <option value="{{ $value }}" @selected($task->status === $value)>{{ $text }}</option>
                 @endforeach
