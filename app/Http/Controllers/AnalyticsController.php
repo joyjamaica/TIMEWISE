@@ -43,23 +43,6 @@ class AnalyticsController extends Controller
                 ->sum('duration_seconds');
         }
 
-        $scheduleRecord = DB::table('calendar_schedules')->where('user_id', $userId)->first();
-        $schedule = $scheduleRecord ? json_decode($scheduleRecord->schedule, true) : [];
-        $subjectSeconds = [];
-        foreach ((array) $schedule as $event) {
-            $subject = trim($event['subject'] ?? $event['title'] ?? 'Uncategorized');
-            $start = isset($event['startTime']) ? strtotime($event['startTime']) : false;
-            $end = isset($event['endTime']) ? strtotime($event['endTime']) : false;
-            if ($start && $end && $end > $start) {
-                $subjectSeconds[$subject] = ($subjectSeconds[$subject] ?? 0) + ($end - $start);
-            }
-        }
-        arsort($subjectSeconds);
-        $subjectEffort = collect($subjectSeconds)->take(5)->map(fn ($seconds, $subject) => [
-            'subject' => $subject,
-            'hours' => round($seconds / 3600, 1),
-        ])->values();
-
         $milestones = [
             ['title' => 'First Step', 'description' => 'Complete your first task', 'unlocked' => $completed >= 1, 'icon' => '✦'],
             ['title' => '3-Day Streak', 'description' => 'Stay consistent for 3 days', 'unlocked' => $bestStreak >= 3, 'icon' => '3'],
@@ -70,7 +53,7 @@ class AnalyticsController extends Controller
         return view('analytics.index', compact(
             'total', 'completed', 'completionRate', 'focusSeconds', 'activeSession',
             'currentStreak', 'bestStreak', 'dailyCompletions', 'dailyFocus',
-            'subjectEffort', 'milestones'
+            'milestones'
         ));
     }
 
@@ -106,7 +89,15 @@ class AnalyticsController extends Controller
             'ended_at' => now(), 'duration_seconds' => $seconds, 'updated_at' => now(),
         ]);
 
-        return response()->json(['message' => 'Focus session saved.', 'duration_seconds' => $seconds]);
+        $totalFocusSeconds = (int) DB::table('focus_sessions')
+            ->where('user_id', $request->user()->id)
+            ->sum('duration_seconds');
+
+        return response()->json([
+            'message' => 'Focus session saved.',
+            'duration_seconds' => $seconds,
+            'total_focus_seconds' => $totalFocusSeconds,
+        ]);
     }
 
     private function currentStreak(array $dates): int
