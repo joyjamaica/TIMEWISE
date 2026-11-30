@@ -22,7 +22,7 @@
 
 .tw-dash-body {
     margin: 0;
-    background: var(--tw-bg);
+    background: transparent;
     color: var(--tw-ink);
     font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
     -webkit-font-smoothing: antialiased;
