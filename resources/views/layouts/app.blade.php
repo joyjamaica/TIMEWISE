@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="{{ asset('css/navigation.css') }}">
     <link rel="stylesheet" href="{{ asset('css/page-motion.css') }}">
     <link rel="stylesheet" href="{{ asset('css/timewise-tokens.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/request-loading.css') }}">
     
     {{-- Each page adds its own stylesheet here with @push('styles') --}}
     @stack('styles')
@@ -70,8 +71,11 @@
         </div>
     </div>
 
+    @include('components.request-loading-overlay')
+
     <script src="{{ asset('js/navigation.js') }}" defer></script>
     <script src="{{ asset('js/page-motion.js') }}" defer></script>
+    <script src="{{ asset('js/request-loading.js') }}" defer></script>
 
 </body>
 </html>

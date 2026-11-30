@@ -4,7 +4,8 @@
 <div class="clb">
     <header class="clb-head">
         <div>
-            <h1 class="clb-title">Collaborate</h1>
+             <p class="pb-kicker">Collaborate</p>
+            <h1 class="clb-title">Collab with your team</h1>
             <p class="clb-sub">Your shared space for teams, tasks, and project progress.</p>
         </div>
         <div class="clb-head__actions">
