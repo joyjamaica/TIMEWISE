@@ -1,4 +1,4 @@
-
+	@section('title', 'Scheduler')
 <x-app-layout>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -6,6 +6,15 @@
 
     <style>
         body { font-family: 'Inter', sans-serif; }
+
+        #schedulerPage h1,
+        #schedulerPage h2,
+        #schedulerPage h3,
+        #schedulerPage h4,
+        #schedulerPage h5,
+        #schedulerPage h6 {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+        }
 
         #calendarCanvas { min-width: 850px; }
         #calendarCanvasBody { height: 1080px; min-height: 1080px; }
@@ -71,12 +80,12 @@
         ::-webkit-scrollbar-thumb:hover { background: #D6C1AE; }
     </style>
 
-    <div class="relative z-10 max-w-[1600px] mx-auto p-6 md:p-10">
+    <div id="schedulerPage" class="relative z-10 max-w-[1600px] mx-auto p-6 md:p-10">
 
         <!-- Header -->
         <header class="flex flex-col md:flex-row md:items-end justify-between mb-8 gap-4">
             <div>
-                <p class="text-[11px] font-bold tracking-[0.15em] text-[#8C7A6B] uppercase mb-3">
+                <p class="text-[11px] font-bold tracking-[0.15em] text-[#c18d66] uppercase mb-3">
                     SMART SCHEDULE
                 </p>
 
@@ -89,14 +98,36 @@
                 </p>
             </div>
 
-            <button
-                id="openImportBtn"
-                type="button"
-                class="bg-[#332D27] hover:bg-[#1A1613] text-white px-5 py-3 rounded-xl font-semibold flex items-center gap-2 transition-colors shadow-sm self-start md:self-auto shrink-0"
-            >
-                <i data-lucide="plus" class="w-5 h-5"></i>
-                Import Study Load
-            </button>
+            <div class="flex flex-wrap items-center gap-2 self-start md:self-auto shrink-0">
+                <label for="wallpaperSizeSelect" class="sr-only">Wallpaper size</label>
+                <select
+                    id="wallpaperSizeSelect"
+                    class="bg-white border border-[#EAE3D9] text-[#5C4C3E] px-3 py-3 rounded-xl text-sm font-semibold"
+                >
+                    <option value="phone">Phone · 1080 × 2400</option>
+                    <option value="desktop">Desktop · 2560 × 1440</option>
+                </select>
+
+                <button
+                    id="downloadWallpaperBtn"
+                    type="button"
+                    disabled
+                    title="Import a study load before downloading a wallpaper"
+                    class="bg-[#EAD5C3] hover:bg-[#D9C0AA] disabled:opacity-50 disabled:cursor-not-allowed text-[#332D27] px-5 py-3 rounded-xl font-semibold flex items-center gap-2 transition-colors shadow-sm"
+                >
+                    <i data-lucide="download" class="w-5 h-5"></i>
+                    Download Wallpaper
+                </button>
+
+                <button
+                    id="openImportBtn"
+                    type="button"
+                    class="bg-[#332D27] hover:bg-[#1A1613] text-white px-5 py-3 rounded-xl font-semibold flex items-center gap-2 transition-colors shadow-sm"
+                >
+                    <i data-lucide="plus" class="w-5 h-5"></i>
+                    Import Study Load
+                </button>
+            </div>
         </header>
 
         <!-- Semester Information -->
@@ -460,9 +491,17 @@
             const uploadPrompt = document.getElementById('uploadPrompt');
             const fileNameDisplay = document.getElementById('fileName');
             const removeFileBtn = document.getElementById('removeFileBtn');
+            const wallpaperSizeSelect = document.getElementById('wallpaperSizeSelect');
+            const downloadWallpaperBtn = document.getElementById('downloadWallpaperBtn');
 
             const semesterStartInput = document.getElementById('semesterStartInput');
             const semesterEndInput = document.getElementById('semesterEndInput');
+            const hasScheduledClasses = () => weekdays.some(day =>
+                schedule.some(classItem =>
+                    Array.isArray(classItem.days) && classItem.days.includes(day)
+                )
+            );
+            downloadWallpaperBtn.disabled = !hasScheduledClasses();
 
             // Date helpers use local dates to avoid UTC date shifts.
             function dateKey(date) {
@@ -643,10 +682,290 @@
                     `${startText} - ${endText}`;
             }
 
+            function roundRect(context, x, y, width, height, radius) {
+                const curve = Math.min(radius, width / 2, height / 2);
+
+                context.beginPath();
+                context.moveTo(x + curve, y);
+                context.arcTo(x + width, y, x + width, y + height, curve);
+                context.arcTo(x + width, y + height, x, y + height, curve);
+                context.arcTo(x, y + height, x, y, curve);
+                context.arcTo(x, y, x + width, y, curve);
+                context.closePath();
+            }
+
+            function fillFittedText(context, text, x, y, maxWidth) {
+                let fitted = String(text || '');
+
+                while (fitted && context.measureText(fitted).width > maxWidth) {
+                    fitted = fitted.slice(0, -2) + '…';
+                }
+
+                context.fillText(fitted, x, y);
+            }
+
+            function drawWallpaperDay(context, day, classes, x, y, width, height, compact) {
+                context.save();
+                context.shadowColor = 'rgba(43, 33, 27, 0.12)';
+                context.shadowBlur = compact ? 14 : 20;
+                context.shadowOffsetY = compact ? 5 : 8;
+                roundRect(context, x, y, width, height, compact ? 18 : 24);
+                context.fillStyle = '#FFFEFC';
+                context.fill();
+                context.restore();
+
+                context.strokeStyle = '#D8C8B7';
+                context.lineWidth = compact ? 2 : 3;
+                roundRect(context, x, y, width, height, compact ? 18 : 24);
+                context.stroke();
+
+                const headerHeight = compact ? 56 : 78;
+                roundRect(context, x + 1, y + 1, width - 2, headerHeight, compact ? 17 : 23);
+                context.fillStyle = '#EAD5C3';
+                context.fill();
+                context.fillRect(x + 1, y + headerHeight - 18, width - 2, 18);
+
+                const horizontalPadding = compact ? 18 : 26;
+                context.fillStyle = '#332D27';
+                context.font = `800 ${compact ? 19 : 27}px Inter, Arial, sans-serif`;
+                context.textBaseline = 'middle';
+                fillFittedText(context, day.toUpperCase(), x + horizontalPadding, y + headerHeight / 2, width * 0.62);
+
+                context.fillStyle = '#604B39';
+                context.font = `700 ${compact ? 13 : 18}px Inter, Arial, sans-serif`;
+                context.textAlign = 'right';
+                context.fillText(`${classes.length} ${classes.length === 1 ? 'CLASS' : 'CLASSES'}`, x + width - horizontalPadding, y + headerHeight / 2);
+                context.textAlign = 'left';
+
+                const contentTop = y + headerHeight + (compact ? 6 : 12);
+                const contentHeight = height - headerHeight - (compact ? 12 : 24);
+
+                if (!classes.length) {
+                    context.fillStyle = '#62564B';
+                    context.font = `500 ${compact ? 15 : 21}px Inter, Arial, sans-serif`;
+                    context.textBaseline = 'middle';
+                    context.fillText('No classes', x + horizontalPadding, contentTop + contentHeight / 2);
+                    return;
+                }
+
+                const itemGap = compact ? 2 : 5;
+                const itemHeight = (contentHeight - itemGap * (classes.length - 1)) / classes.length;
+                const titleSize = Math.max(compact ? 14 : 18, Math.min(compact ? 21 : 27, itemHeight * 0.37));
+                const detailSize = Math.max(compact ? 11 : 15, titleSize * 0.72);
+                const textX = x + horizontalPadding + (compact ? 9 : 13);
+                const textWidth = width - horizontalPadding * 2 - (compact ? 9 : 13);
+
+                classes.forEach((classItem, index) => {
+                    const itemY = contentTop + index * (itemHeight + itemGap);
+
+                    if (index > 0) {
+                        context.strokeStyle = '#E5D9CC';
+                        context.lineWidth = compact ? 1 : 2;
+                        context.beginPath();
+                        context.moveTo(x + horizontalPadding, itemY - itemGap / 2);
+                        context.lineTo(x + width - horizontalPadding, itemY - itemGap / 2);
+                        context.stroke();
+                    }
+
+                    roundRect(context, x + horizontalPadding, itemY + itemHeight * 0.2, compact ? 4 : 6, itemHeight * 0.6, 3);
+                    context.fillStyle = '#B8805A';
+                    context.fill();
+
+                    context.fillStyle = '#332D27';
+                    context.font = `700 ${titleSize}px Inter, Arial, sans-serif`;
+                    context.textBaseline = 'middle';
+                    fillFittedText(
+                        context,
+                        classItem.subject || classItem.title || 'Class',
+                        textX,
+                        itemY + itemHeight * 0.39,
+                        textWidth
+                    );
+
+                    const details = [
+                        formatDisplayTime(classItem.startTime),
+                        formatDisplayTime(classItem.endTime)
+                    ].join(' - ') + (classItem.room ? `  ·  ${classItem.room}` : '');
+
+                    context.fillStyle = '#5D5147';
+                    context.font = `500 ${detailSize}px Inter, Arial, sans-serif`;
+                    fillFittedText(
+                        context,
+                        details,
+                        textX,
+                        itemY + itemHeight * 0.76,
+                        textWidth
+                    );
+                });
+            }
+
+            function renderScheduleWallpaper(size) {
+                const isPhone = size === 'phone';
+                const canvas = document.createElement('canvas');
+                canvas.width = isPhone ? 1080 : 2560;
+                canvas.height = isPhone ? 2400 : 1440;
+
+                const context = canvas.getContext('2d');
+
+                if (!context) {
+                    throw new Error('Your browser could not create the wallpaper image.');
+                }
+
+                const width = canvas.width;
+                const height = canvas.height;
+                const margin = isPhone ? 64 : 76;
+                const gap = isPhone ? 20 : 16;
+                const classesByDay = weekdays
+                    .map(day => ({
+                        day,
+                        classes: schedule
+                            .filter(classItem => Array.isArray(classItem.days) && classItem.days.includes(day))
+                            .sort((a, b) => getTimeInMinutes(a.startTime) - getTimeInMinutes(b.startTime))
+                    }))
+                    .filter(day => day.classes.length > 0);
+
+                if (!classesByDay.length) {
+                    throw new Error('There are no class days to include in the wallpaper.');
+                }
+
+                context.fillStyle = '#F2EBDD';
+                context.fillRect(0, 0, width, height);
+
+                context.fillStyle = '#70482F';
+                context.font = `700 ${isPhone ? 20 : 25}px Inter, Arial, sans-serif`;
+                context.fillText('TIMEWISE  /  WEEKLY ROUTINE', margin, isPhone ? 92 : 94);
+
+                context.fillStyle = '#2B211B';
+                context.font = `800 ${isPhone ? 48 : 72}px Inter, Arial, sans-serif`;
+                fillFittedText(context, 'MY CLASS SCHEDULE', margin, isPhone ? 166 : 190, width - margin * 2);
+
+                const start = parseLocalDate(semesterStart);
+                const end = parseLocalDate(semesterEnd);
+                const semesterLabel = start && end
+                    ? `${start.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} - ${end.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`
+                    : 'Your recurring classes';
+
+                context.fillStyle = '#55473C';
+                context.font = `500 ${isPhone ? 22 : 30}px Inter, Arial, sans-serif`;
+                fillFittedText(context, `SEMESTER  ·  ${semesterLabel}`, margin, isPhone ? 224 : 250, width - margin * 2);
+
+                if (isPhone) {
+                    const columns = classesByDay.length === 1 ? 1 : 2;
+                    const rows = Math.ceil(classesByDay.length / columns);
+                    const cardWidth = (width - margin * 2 - gap * (columns - 1)) / columns;
+                    const gridTop = 300;
+                    const footerSpace = 84;
+                    const gridHeight = height - gridTop - footerSpace;
+                    const maxClassesPerRow = Array.from({ length: rows }, (_, row) => {
+                        const daysInRow = classesByDay.slice(row * columns, (row + 1) * columns);
+                        return Math.max(...daysInRow.map(day => day.classes.length));
+                    });
+                    const rowItemGaps = maxClassesPerRow.reduce((total, count) => total + Math.max(0, count - 1) * 2, 0);
+                    const totalRowClasses = maxClassesPerRow.reduce((total, count) => total + count, 0);
+                    const itemHeight = Math.max(
+                        32,
+                        Math.min(
+                            88,
+                            (gridHeight - rows * 68 - gap * (rows - 1) - rowItemGaps) / totalRowClasses
+                        )
+                    );
+                    const rowHeights = maxClassesPerRow.map(count => 68 + count * itemHeight + Math.max(0, count - 1) * 2);
+                    const usedHeight = rowHeights.reduce((total, cardHeight) => total + cardHeight, 0) + gap * (rows - 1);
+                    const rowOffsets = [];
+                    let currentTop = gridTop + (gridHeight - usedHeight) / 2;
+
+                    rowHeights.forEach(cardHeight => {
+                        rowOffsets.push(currentTop);
+                        currentTop += cardHeight + gap;
+                    });
+
+                    classesByDay.forEach((day, index) => {
+                        const column = index % columns;
+                        const row = Math.floor(index / columns);
+                        drawWallpaperDay(
+                            context,
+                            day.day,
+                            day.classes,
+                            margin + column * (cardWidth + gap),
+                            rowOffsets[row],
+                            cardWidth,
+                            rowHeights[row],
+                            true
+                        );
+                    });
+                } else {
+                    const columns = classesByDay.length;
+                    const cardWidth = (width - margin * 2 - gap * (columns - 1)) / columns;
+                    const gridTop = 310;
+                    const gridHeight = height - gridTop - 116;
+                    const maxClassesPerDay = Math.max(...classesByDay.map(day => day.classes.length));
+                    const itemGap = 5;
+                    const baseCardHeight = 78 + 24;
+                    const itemHeight = Math.max(
+                        36,
+                        Math.min(
+                            120,
+                            (gridHeight - baseCardHeight - itemGap * (maxClassesPerDay - 1)) / maxClassesPerDay
+                        )
+                    );
+                    const cardHeight = baseCardHeight + maxClassesPerDay * itemHeight + itemGap * (maxClassesPerDay - 1);
+                    const cardTop = gridTop + (gridHeight - cardHeight) / 2;
+
+                    classesByDay.forEach((day, index) => {
+                        drawWallpaperDay(
+                            context,
+                            day.day,
+                            day.classes,
+                            margin + index * (cardWidth + gap),
+                            cardTop,
+                            cardWidth,
+                            cardHeight,
+                            false
+                        );
+                    });
+                }
+
+                context.fillStyle = '#55473C';
+                context.font = `600 ${isPhone ? 16 : 20}px Inter, Arial, sans-serif`;
+                context.textAlign = 'center';
+                context.fillText('LESS TIME MANAGING, MORE TIME BECOMING', width / 2, height - (isPhone ? 34 : 38));
+
+                return canvas;
+            }
+
+            async function downloadScheduleWallpaper() {
+                try {
+                    const canvas = renderScheduleWallpaper(wallpaperSizeSelect.value);
+                    const image = await new Promise((resolve, reject) => {
+                        canvas.toBlob(blob => {
+                            if (blob) {
+                                resolve(blob);
+                            } else {
+                                reject(new Error('The wallpaper image could not be created.'));
+                            }
+                        }, 'image/png');
+                    });
+
+                    const url = URL.createObjectURL(image);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `timewise-${wallpaperSizeSelect.value}-wallpaper.png`;
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 1000);
+                } catch (error) {
+                    console.error('Wallpaper download failed:', error);
+                    window.alert(error.message || 'Unable to download the schedule wallpaper.');
+                }
+            }
+
             // Modal controls
             openBtn.addEventListener('click', () => {
                 modal.classList.remove('hidden');
             });
+
+            downloadWallpaperBtn.addEventListener('click', downloadScheduleWallpaper);
 
             closeBtn.addEventListener('click', () => {
                 modal.classList.add('hidden');
@@ -841,6 +1160,7 @@
                     schedule = result;
                     semesterStart = startDate;
                     semesterEnd = endDate;
+                    downloadWallpaperBtn.disabled = !hasScheduledClasses();
 
                     // Move to the current week or the semester's first week.
                     const today = new Date();

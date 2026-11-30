@@ -1,3 +1,4 @@
+@section('title', 'Analytics')
 <x-app-layout>
 <link rel="stylesheet" href="{{ asset('css/analytics.css') }}">
 <div class="analytics-page">
@@ -51,15 +52,6 @@
             @endif
         </div>
         <p class="focus-feedback" id="focus-feedback" role="status">Focus time is counted only while a session is running.</p>
-    </section>
-
-    <section class="analytics-card subject-card">
-        <div class="analytics-card-head"><div><h2>Subject effort</h2><p>Planned class hours from your saved Calendar schedule.</p></div><small>Saved timetable</small></div>
-        @forelse($subjectEffort as $subject)
-            <div class="subject-row"><div><strong>{{ $subject['subject'] }}</strong><span>{{ number_format($subject['hours'], 1) }} planned hours</span></div><div class="subject-track"><i style="width: {{ min(100, ($subject['hours'] / max(1, $subjectEffort->max('hours'))) * 100) }}%"></i></div></div>
-        @empty
-            <div class="analytics-empty">No saved class schedule yet. Import your study load in Calendar to see your planned subject effort here.</div>
-        @endforelse
     </section>
 
     <section class="analytics-card heatmap-card">
