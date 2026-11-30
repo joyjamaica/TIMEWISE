@@ -12,7 +12,8 @@ FROM php:8.2-apache AS app
 
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public \
     APP_ENV=production \
-    APP_DEBUG=false
+    APP_DEBUG=false \
+    LOG_CHANNEL=stderr
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
