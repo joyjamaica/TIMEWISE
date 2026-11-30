@@ -12,7 +12,7 @@
     </header>
 
     <section class="analytics-stats">
-        <article class="analytics-stat"><small>Total focus hours</small><strong>{{ number_format($focusSeconds / 3600, 1) }}h</strong><span>Recorded focus time</span></article>
+        <article class="analytics-stat"><small>Total focus time</small><strong id="total-focus-time">{{ intdiv($focusSeconds, 3600) }}h {{ intdiv($focusSeconds % 3600, 60) }}m</strong><span>Recorded focus time</span></article>
         <article class="analytics-stat"><small>Task completion</small><strong>{{ $completionRate }}%</strong><span>{{ $completed }} of {{ $total }} tasks completed</span></article>
         <article class="analytics-stat"><small>Current streak</small><strong>{{ $currentStreak }} {{ $currentStreak === 1 ? 'day' : 'days' }}</strong><span>Best streak: {{ $bestStreak }} {{ $bestStreak === 1 ? 'day' : 'days' }}</span></article>
     </section>
@@ -54,15 +54,6 @@
         <p class="focus-feedback" id="focus-feedback" role="status">Focus time is counted only while a session is running.</p>
     </section>
 
-    <section class="analytics-card subject-card">
-        <div class="analytics-card-head"><div><h2>Subject effort</h2><p>Planned class hours from your saved Calendar schedule.</p></div><small>Saved timetable</small></div>
-        @forelse($subjectEffort as $subject)
-            <div class="subject-row"><div><strong>{{ $subject['subject'] }}</strong><span>{{ number_format($subject['hours'], 1) }} planned hours</span></div><div class="subject-track"><i style="width: {{ min(100, ($subject['hours'] / max(1, $subjectEffort->max('hours'))) * 100) }}%"></i></div></div>
-        @empty
-            <div class="analytics-empty">No saved class schedule yet. Import your study load in Calendar to see your planned subject effort here.</div>
-        @endforelse
-    </section>
-
     <section class="analytics-card heatmap-card">
         <div class="analytics-card-head"><div><h2>Weekly focus rhythm</h2><p>Daily recorded focus duration, Monday through Sunday.</p></div><small>This week</small></div>
         <div class="focus-heatmap">
@@ -91,18 +82,20 @@
     const startButton = document.getElementById('focus-start');
     const stopButton = document.getElementById('focus-stop');
     const timer = document.getElementById('focus-timer');
+    const totalFocusTime = document.getElementById('total-focus-time');
     const label = document.getElementById('focus-label');
     const feedback = document.getElementById('focus-feedback');
     const status = document.getElementById('focus-status');
     let startedAt = timer.dataset.started ? new Date(timer.dataset.started).getTime() : null;
     let ticker = null;
     const format = ms => { const sec = Math.max(0, Math.floor(ms / 1000)); return [Math.floor(sec / 3600), Math.floor(sec % 3600 / 60), sec % 60].map(n => String(n).padStart(2, '0')).join(':'); };
+    const formatTotalFocus = seconds => { const minutes = Math.floor(seconds / 60); return `${Math.floor(minutes / 60)}h ${minutes % 60}m`; };
     const render = () => { if (startedAt) timer.textContent = format(Date.now() - startedAt); };
     const run = () => { clearInterval(ticker); render(); ticker = setInterval(render, 1000); };
     if (startedAt) run();
     const post = async url => { const response = await fetch(url, { method: 'POST', headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify({ label: label.value }) }); const data = await response.json(); if (!response.ok) throw new Error(data.message || 'Something went wrong.'); return data; };
     startButton?.addEventListener('click', async () => { startButton.disabled = true; try { const data = await post(startUrl); startedAt = new Date(data.started_at).getTime(); label.disabled = true; startButton.hidden = true; stopButton.hidden = false; status.textContent = 'SESSION ACTIVE'; feedback.textContent = 'Your focus session is running.'; run(); } catch (e) { feedback.textContent = e.message; } finally { startButton.disabled = false; } });
-    stopButton?.addEventListener('click', async () => { stopButton.disabled = true; try { const data = await post(stopUrl); clearInterval(ticker); startedAt = null; timer.textContent = '00:00:00'; label.disabled = false; stopButton.hidden = true; startButton.hidden = false; status.textContent = 'SAVED'; feedback.textContent = `Session saved: ${Math.floor(data.duration_seconds / 60)} minutes recorded. Refresh to update your analytics totals.`; } catch (e) { feedback.textContent = e.message; } finally { stopButton.disabled = false; } });
+    stopButton?.addEventListener('click', async () => { stopButton.disabled = true; try { const data = await post(stopUrl); clearInterval(ticker); startedAt = null; timer.textContent = '00:00:00'; label.disabled = false; stopButton.hidden = true; startButton.hidden = false; status.textContent = 'SAVED'; totalFocusTime.textContent = formatTotalFocus(data.total_focus_seconds); feedback.textContent = `Session saved: ${Math.floor(data.duration_seconds / 60)} minutes recorded. Total focus time updated.`; } catch (e) { feedback.textContent = e.message; } finally { stopButton.disabled = false; } });
 })();
 </script>
 </x-app-layout>
