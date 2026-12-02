@@ -46,10 +46,8 @@ return [
         'api_key'  => env('GROQ_API_KEY'),
         'base_url' => env('GROQ_BASE_URL', 'https://api.groq.com/openai/v1'),
         'model'    => env('GROQ_MODEL', 'openai/gpt-oss-20b'),
+        'scheduler_model' => env('GROQ_SCHEDULER_MODEL', 'meta-llama/llama-4-scout-17b-16e-instruct'),
         'timeout'  => (int) env('GROQ_TIMEOUT', 120),
-    ],
-        'gemini' => [
-        'api_key' => env('GEMINI_API_KEY'),
     ],
 
 ];

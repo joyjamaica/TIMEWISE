@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Smalot\PdfParser\Parser;
 
 class CalendarController extends Controller
 {
@@ -76,54 +77,55 @@ class CalendarController extends Controller
             ], 422);
         }
 
-        $apiKey = config('services.gemini.api_key');
+        $groq = config('services.groq');
 
-        if (!$apiKey) {
+        if (empty($groq['api_key'])) {
             return response()->json([
-                'error' => 'Gemini API key is missing. Add GEMINI_API_KEY to your .env file, then restart the Laravel server.',
+                'error' => 'Groq API key is missing. Add GROQ_API_KEY to your .env file, then restart the Laravel server.',
             ], 500);
         }
 
         $semesterStart = $request->input('semester_start');
         $semesterEnd = $request->input('semester_end');
-
-        $parts = [];
+        $userPrompt = "Extract all recurring college classes from this study load. The semester starts on {$semesterStart} and ends on {$semesterEnd}. Do not include assignments, tasks, or deadlines.";
+        $imageContent = null;
 
         if ($inputText !== '') {
-            $parts[] = [
-                'text' => "Extract all recurring college classes from this study load. The semester starts on {$semesterStart} and ends on {$semesterEnd}.\n\n{$inputText}"
-            ];
+            $userPrompt .= "\n\nStudy load text:\n{$inputText}";
         }
 
-        if ($file) {
-            $mimeType = $file->getMimeType();
+        if ($file && $file->getMimeType() === 'application/pdf') {
+            try {
+                $pdfText = trim((new Parser())->parseFile($file->getRealPath())->getText());
+            } catch (\Throwable $e) {
+                Log::warning('Could not read uploaded scheduler PDF.', [
+                    'message' => $e->getMessage(),
+                ]);
 
-            $parts[] = [
-                'text' => "Analyze this study-load document thoroughly. Extract every recurring class, its exact subject, days, start time, end time, and room. The semester starts on {$semesterStart} and ends on {$semesterEnd}. Do not include assignments, tasks, or deadlines."
-            ];
+                return response()->json([
+                    'error' => 'Could not read the uploaded PDF. Please try a text-based PDF or paste the study load as text.',
+                ], 422);
+            }
 
-            $parts[] = [
-                'inlineData' => [
-                    'mimeType' => $mimeType,
-                    'data' => base64_encode(
+            if ($pdfText === '') {
+                return response()->json([
+                    'error' => 'No readable text was found in the uploaded PDF. Scanned PDFs need OCR before they can be imported.',
+                ], 422);
+            }
+
+            $userPrompt .= "\n\nStudy load PDF text:\n{$pdfText}";
+        } elseif ($file) {
+            $imageContent = [
+                'type' => 'image_url',
+                'image_url' => [
+                    'url' => 'data:' . $file->getMimeType() . ';base64,' . base64_encode(
                         file_get_contents($file->getRealPath())
                     ),
                 ],
             ];
         }
 
-        $payload = [
-            'contents' => [
-                [
-                    'role' => 'user',
-                    'parts' => $parts,
-                ],
-            ],
-
-            'systemInstruction' => [
-                'parts' => [
-                    [
-                        'text' => <<<'PROMPT'
+        $systemPrompt = <<<'PROMPT'
 You are a precise university study-load parser.
 
 Your task is to extract recurring college class schedules from the provided study load.
@@ -186,90 +188,55 @@ The days field must be an array of full weekday names, such as ["Monday", "Wedne
 
 The startTime and endTime fields must use HH:mm format.
 
-PROMPT,
-                    ],
-                ],
-            ],
+Return a JSON object with a "classes" property containing the class array. Return no additional properties or prose.
+PROMPT;
 
-            'generationConfig' => [
-                'responseMimeType' => 'application/json',
-                'responseSchema' => [
-                    'type' => 'ARRAY',
-                    'items' => [
-                        'type' => 'OBJECT',
-                        'properties' => [
-                            'id' => [
-                                'type' => 'STRING'
-                            ],
-                            'title' => [
-                                'type' => 'STRING'
-                            ],
-                            'subject' => [
-                                'type' => 'STRING'
-                            ],
-                            'room' => [
-                                'type' => 'STRING'
-                            ],
-                            'days' => [
-                                'type' => 'ARRAY',
-                                'items' => [
-                                    'type' => 'STRING',
-                                ],
-                            ],
-                            'startTime' => [
-                                'type' => 'STRING'
-                            ],
-                            'endTime' => [
-                                'type' => 'STRING'
-                            ],
-                        ],
-                        'required' => [
-                            'id',
-                            'title',
-                            'subject',
-                            'room',
-                            'days',
-                            'startTime',
-                            'endTime'
-                        ],
-                    ],
-                ],
-            ],
-        ];
+        $userContent = $imageContent
+            ? [
+                ['type' => 'text', 'text' => $userPrompt],
+                $imageContent,
+            ]
+            : $userPrompt;
 
         try {
-            $response = Http::timeout(90)
-                ->withHeaders([
-                    'x-goog-api-key' => $apiKey
-                ])
-                ->post(
-                    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent',
-                    $payload
-                );
-
-            if (!$response->successful()) {
-                Log::warning('Gemini semester schedule request failed', [
-                    'status' => $response->status(),
-                    'body' => $response->json(),
+            $response = Http::withToken($groq['api_key'])
+                ->acceptJson()
+                ->connectTimeout(10)
+                ->timeout($groq['timeout'])
+                ->post(rtrim($groq['base_url'], '/') . '/chat/completions', [
+                    'model' => $groq['scheduler_model'],
+                    'messages' => [
+                        ['role' => 'system', 'content' => $systemPrompt],
+                        ['role' => 'user', 'content' => $userContent],
+                    ],
+                    'response_format' => ['type' => 'json_object'],
+                    'temperature' => 0.1,
                 ]);
 
+            if (!$response->successful()) {
                 $apiMessage = $response->json('error.message');
+                Log::warning('Groq semester schedule request failed', [
+                    'status' => $response->status(),
+                    'error' => $apiMessage,
+                ]);
 
                 return response()->json([
                     'error' => $apiMessage
-                        ? 'Gemini API error: ' . $apiMessage
-                        : 'Gemini API request failed (HTTP ' . $response->status() . '). Check the API key, model access, and billing/quota settings.',
+                        ? 'Groq API error: ' . $apiMessage
+                        : 'Groq API request failed (HTTP ' . $response->status() . '). Check the API key, configured model, and usage limits.',
                 ], 502);
             }
 
-            $text = $response->json('candidates.0.content.parts.0.text');
+            $text = $response->json('choices.0.message.content');
             $classes = is_string($text)
                 ? json_decode($text, true)
                 : null;
 
+            $classes = is_array($classes) ? ($classes['classes'] ?? null) : null;
+
             if (!is_array($classes) || !array_is_list($classes)) {
                 return response()->json([
-                    'error' => 'Gemini returned an unexpected class schedule format. Please try again.'
+                    'error' => 'Groq returned an unexpected class schedule format. Please try again.'
                 ], 502);
             }
 
@@ -357,12 +324,12 @@ PROMPT,
             return response()->json($cleanClasses);
 
         } catch (\Throwable $e) {
-            Log::error('Gemini semester schedule request exception', [
+            Log::error('Groq semester schedule request exception', [
                 'message' => $e->getMessage()
             ]);
 
             return response()->json([
-                'error' => 'Could not contact Gemini. Check your internet connection and try again.',
+                'error' => 'Could not contact Groq. Check your internet connection and try again.',
             ], 502);
         }
     }
