@@ -2,9 +2,12 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -37,11 +40,35 @@ class LoginRequest extends FormRequest
      *
      * @throws \Illuminate\Validation\ValidationException
      */
-    public function authenticate(): void
+    public function authenticate(): bool
     {
         $this->ensureIsNotRateLimited();
 
         if (! Auth::attempt($this->only('email', 'password'), $this->boolean('remember'))) {
+            $deletedUser = User::onlyTrashed()
+                ->where('email', $this->input('email'))
+                ->first();
+
+            if ($deletedUser && Hash::check($this->input('password'), $deletedUser->password)) {
+                if (! $deletedUser->isWithinAccountRecoveryPeriod()) {
+                    $profilePhotoPath = $deletedUser->profile_photo_path;
+                    $deletedUser->forceDelete();
+                    if ($profilePhotoPath) {
+                        Storage::disk('public')->delete($profilePhotoPath);
+                    }
+
+                    throw ValidationException::withMessages([
+                        'email' => 'This account has passed the 7-day recovery period and was permanently deleted.',
+                    ]);
+                }
+
+                $deletedUser->restore();
+                Auth::login($deletedUser, $this->boolean('remember'));
+                RateLimiter::clear($this->throttleKey());
+
+                return true;
+            }
+
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
@@ -50,6 +77,7 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+        return false;
     }
 
     /**

@@ -67,18 +67,17 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
-        $profilePhotoPath = $user->profile_photo_path;
 
         Auth::logout();
 
         $user->delete();
-        if ($profilePhotoPath) {
-            Storage::disk('public')->delete($profilePhotoPath);
-        }
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return Redirect::to('/');
+        return Redirect::to('/')->with(
+            'status',
+            'Your account has been scheduled for deletion. You have 7 days to recover it by signing in.'
+        );
     }
 }

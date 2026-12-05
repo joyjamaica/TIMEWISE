@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Socialite\Facades\Socialite;
 
 class GoogleController extends Controller
@@ -18,9 +19,22 @@ class GoogleController extends Controller
     {
         $googleUser = Socialite::driver('google')->user();
 
-        $user = User::where('email', $googleUser->getEmail())->first();
+        $user = User::withTrashed()->where('email', $googleUser->getEmail())->first();
 
-        if (!$user) {
+        if ($user && $user->trashed()) {
+            if (! $user->isWithinAccountRecoveryPeriod()) {
+                $profilePhotoPath = $user->profile_photo_path;
+                $user->forceDelete();
+                if ($profilePhotoPath) {
+                    Storage::disk('public')->delete($profilePhotoPath);
+                }
+                $user = null;
+            } else {
+                $user->restore();
+            }
+        }
+
+        if (! $user) {
             $user = User::create([
                 'name' => $googleUser->getName() ?? 'Google User',
                 'email' => $googleUser->getEmail(),
