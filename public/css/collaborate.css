@@ -15,7 +15,7 @@
 .clb-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
 .clb-head__actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .clb-eyebrow { margin: 0 0 6px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; color: var(--clb-brown); }
-.clb-title { margin: 0; font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.05; letter-spacing: -.035em; font-weight: 800; }
+.clb-title { margin: 0; font-size: 2.25rem; line-height: 1.1; letter-spacing: -.03em; font-weight: 800; }
 .clb-dot { color: var(--tw-clay); }
 .clb-sub { margin: 8px 0 0; color: var(--clb-muted); max-width: 60ch; }
 .clb-back { display: inline-block; margin-bottom: 14px; color: var(--clb-brown); font-size: 14px; text-decoration: none; }

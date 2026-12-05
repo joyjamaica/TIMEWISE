@@ -89,7 +89,7 @@
                     SMART SCHEDULE
                 </p>
 
-                <h1 class="text-5xl md:text-6xl font-extrabold tracking-tight text-[#2B2621] mb-2 leading-none">
+                <h1 class="text-[2.25rem] font-extrabold tracking-tight text-[#2B2621] mb-2 leading-none">
                     Protect time for what matters<span class="text-[#CBA888]">.</span>
                 </h1>
 
