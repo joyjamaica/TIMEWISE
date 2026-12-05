@@ -14,6 +14,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <!-- Navigation Stylesheet -->
+    <link rel="stylesheet" href="{{ mix('css/app.css') }}">
     <link rel="stylesheet" href="{{ asset('css/navigation.css') }}">
     <link rel="stylesheet" href="{{ asset('css/page-motion.css') }}">
     <link rel="stylesheet" href="{{ asset('css/timewise-tokens.css') }}">
@@ -73,6 +74,7 @@
 
     @include('components.request-loading-overlay')
 
+    <script src="{{ mix('js/app.js') }}" defer></script>
     <script src="{{ asset('js/navigation.js') }}" defer></script>
     <script src="{{ asset('js/page-motion.js') }}" defer></script>
     <script src="{{ asset('js/request-loading.js') }}" defer></script>
