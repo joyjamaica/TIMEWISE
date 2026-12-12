@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -66,6 +67,7 @@ class ProfileTest extends TestCase
     public function test_user_can_upload_a_profile_photo(): void
     {
         Storage::fake('public');
+        config()->set('filesystems.profile_photos_disk', 'public');
         $user = User::factory()->create();
         Storage::disk('public')->put('profile-photos/old-photo.png', 'old photo');
         $user->forceFill(['profile_photo_path' => 'profile-photos/old-photo.png'])->save();
@@ -92,11 +94,13 @@ class ProfileTest extends TestCase
 
     public function test_profile_photo_upload_uses_the_configured_disk(): void
     {
-        Storage::fake('s3');
-        config()->set('filesystems.profile_photos_disk', 's3');
+        Http::fake(fn () => Http::response([], 200));
+        config()->set('filesystems.profile_photos_disk', 'supabase');
+        config()->set('filesystems.supabase.url', 'https://project.supabase.co');
+        config()->set('filesystems.supabase.service_role_key', 'server-test-key');
+        config()->set('filesystems.supabase.bucket', 'avatars');
 
         $user = User::factory()->create();
-        Storage::disk('s3')->put('profile-photos/old-photo.png', 'old photo');
         $user->forceFill(['profile_photo_path' => 'profile-photos/old-photo.png'])->save();
         $image = UploadedFile::fake()->createWithContent(
             'profile.png',
@@ -111,9 +115,15 @@ class ProfileTest extends TestCase
 
         $path = $user->refresh()->profile_photo_path;
         $this->assertNotNull($path);
-        Storage::disk('s3')->assertExists($path);
-        Storage::disk('s3')->assertMissing('profile-photos/old-photo.png');
-        $this->assertSame(Storage::disk('s3')->url($path), $user->profile_photo_url);
+        $this->assertSame(
+            'https://project.supabase.co/storage/v1/object/public/avatars/'.$path,
+            $user->profile_photo_url
+        );
+        Http::assertSent(fn ($request) => $request->method() === 'POST'
+            && str_starts_with($request->url(), 'https://project.supabase.co/storage/v1/object/avatars/profile-photos/'));
+        Http::assertSent(fn ($request) => $request->method() === 'DELETE'
+            && $request->url() === 'https://project.supabase.co/storage/v1/object/avatars'
+            && $request->data() === ['prefixes' => ['profile-photos/old-photo.png']]);
     }
 
     public function test_user_cannot_upload_a_non_image_as_a_profile_photo(): void

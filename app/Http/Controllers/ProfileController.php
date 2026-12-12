@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Services\SupabaseProfilePhotoStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,7 +27,7 @@ class ProfileController extends Controller
     /**
      * Update the user's profile information.
      */
-    public function update(ProfileUpdateRequest $request): RedirectResponse
+    public function update(ProfileUpdateRequest $request, SupabaseProfilePhotoStorage $supabaseStorage): RedirectResponse
     {
         $user = $request->user();
         $validated = $request->validated();
@@ -42,7 +43,9 @@ class ProfileController extends Controller
         $oldPhotoPath = $user->profile_photo_path;
         $profilePhotoDisk = config('filesystems.profile_photos_disk', 'public');
         if ($photo) {
-            $photoPath = $photo->storePublicly('profile-photos', $profilePhotoDisk);
+            $photoPath = $profilePhotoDisk === 'supabase'
+                ? $supabaseStorage->store($photo)
+                : $photo->store('profile-photos', $profilePhotoDisk);
             if (!$photoPath) {
                 throw new RuntimeException('The profile photo could not be saved. Please try again.');
             }
@@ -52,7 +55,7 @@ class ProfileController extends Controller
         $user->save();
 
         if ($photo && $oldPhotoPath) {
-            Storage::disk($profilePhotoDisk)->delete($oldPhotoPath);
+            $this->deleteProfilePhoto($profilePhotoDisk, $oldPhotoPath, $supabaseStorage);
         }
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
@@ -61,7 +64,7 @@ class ProfileController extends Controller
     /**
      * Delete the user's account.
      */
-    public function destroy(Request $request): RedirectResponse
+    public function destroy(Request $request, SupabaseProfilePhotoStorage $supabaseStorage): RedirectResponse
     {
         $request->validateWithBag('userDeletion', [
             'password' => ['required', 'current-password'],
@@ -75,12 +78,26 @@ class ProfileController extends Controller
 
         $user->delete();
         if ($profilePhotoPath) {
-            Storage::disk($profilePhotoDisk)->delete($profilePhotoPath);
+            $this->deleteProfilePhoto($profilePhotoDisk, $profilePhotoPath, $supabaseStorage);
         }
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
         return Redirect::to('/');
+    }
+
+    private function deleteProfilePhoto(
+        string $disk,
+        string $path,
+        SupabaseProfilePhotoStorage $supabaseStorage
+    ): void {
+        if ($disk === 'supabase') {
+            $supabaseStorage->delete($path);
+
+            return;
+        }
+
+        Storage::disk($disk)->delete($path);
     }
 }

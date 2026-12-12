@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\SupabaseProfilePhotoStorage;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -50,7 +51,10 @@ class User extends Authenticatable
             return null;
         }
 
-        return Storage::disk(config('filesystems.profile_photos_disk', 'public'))
-            ->url($this->profile_photo_path);
+        $disk = config('filesystems.profile_photos_disk', 'public');
+
+        return $disk === 'supabase'
+            ? app(SupabaseProfilePhotoStorage::class)->url($this->profile_photo_path)
+            : Storage::disk($disk)->url($this->profile_photo_path);
     }
 }
