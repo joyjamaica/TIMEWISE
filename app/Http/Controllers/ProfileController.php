@@ -40,8 +40,9 @@ class ProfileController extends Controller
         }
 
         $oldPhotoPath = $user->profile_photo_path;
+        $profilePhotoDisk = config('filesystems.profile_photos_disk', 'public');
         if ($photo) {
-            $photoPath = $photo->store('profile-photos', 'public');
+            $photoPath = $photo->storePublicly('profile-photos', $profilePhotoDisk);
             if (!$photoPath) {
                 throw new RuntimeException('The profile photo could not be saved. Please try again.');
             }
@@ -51,7 +52,7 @@ class ProfileController extends Controller
         $user->save();
 
         if ($photo && $oldPhotoPath) {
-            Storage::disk('public')->delete($oldPhotoPath);
+            Storage::disk($profilePhotoDisk)->delete($oldPhotoPath);
         }
 
         return Redirect::route('profile.edit')->with('status', 'profile-updated');
@@ -68,12 +69,13 @@ class ProfileController extends Controller
 
         $user = $request->user();
         $profilePhotoPath = $user->profile_photo_path;
+        $profilePhotoDisk = config('filesystems.profile_photos_disk', 'public');
 
         Auth::logout();
 
         $user->delete();
         if ($profilePhotoPath) {
-            Storage::disk('public')->delete($profilePhotoPath);
+            Storage::disk($profilePhotoDisk)->delete($profilePhotoPath);
         }
 
         $request->session()->invalidate();

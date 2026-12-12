@@ -18,7 +18,7 @@ class CalendarGroqSchedulingTest extends TestCase
         config([
             'services.groq.api_key' => 'test-groq-key',
             'services.groq.base_url' => 'https://api.groq.com/openai/v1',
-            'services.groq.scheduler_model' => 'test-vision-model',
+            'services.groq.scheduler_model' => 'qwen/qwen3.8-27b',
             'services.groq.timeout' => 120,
         ]);
 
@@ -63,7 +63,7 @@ class CalendarGroqSchedulingTest extends TestCase
         Http::assertSent(function (ClientRequest $request): bool {
             return $request->url() === 'https://api.groq.com/openai/v1/chat/completions'
                 && $request->hasHeader('Authorization', 'Bearer test-groq-key')
-                && $request['model'] === 'test-vision-model'
+                && $request['model'] === 'qwen/qwen3.8-27b'
                 && $request['response_format'] === ['type' => 'json_object']
                 && str_contains($request['messages'][1]['content'], 'MATH101 Monday');
         });

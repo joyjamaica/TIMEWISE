@@ -21,8 +21,8 @@
 
             <div class="profile-identity">
                 <div class="profile-identity__avatar">
-                    @if ($user->profile_photo_path)
-                        <img src="{{ asset('storage/'.$user->profile_photo_path) }}" alt="">
+                    @if ($user->profile_photo_url)
+                        <img src="{{ $user->profile_photo_url }}" alt="">
                     @else
                         {{ $profileInitials }}
                     @endif

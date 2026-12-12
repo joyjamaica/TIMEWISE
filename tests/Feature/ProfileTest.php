@@ -90,6 +90,32 @@ class ProfileTest extends TestCase
         Storage::disk('public')->assertMissing('profile-photos/old-photo.png');
     }
 
+    public function test_profile_photo_upload_uses_the_configured_disk(): void
+    {
+        Storage::fake('s3');
+        config()->set('filesystems.profile_photos_disk', 's3');
+
+        $user = User::factory()->create();
+        Storage::disk('s3')->put('profile-photos/old-photo.png', 'old photo');
+        $user->forceFill(['profile_photo_path' => 'profile-photos/old-photo.png'])->save();
+        $image = UploadedFile::fake()->createWithContent(
+            'profile.png',
+            base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=')
+        );
+
+        $this->actingAs($user)->patch('/profile', [
+            'name' => $user->name,
+            'email' => $user->email,
+            'profile_photo' => $image,
+        ])->assertSessionHasNoErrors()->assertRedirect('/profile');
+
+        $path = $user->refresh()->profile_photo_path;
+        $this->assertNotNull($path);
+        Storage::disk('s3')->assertExists($path);
+        Storage::disk('s3')->assertMissing('profile-photos/old-photo.png');
+        $this->assertSame(Storage::disk('s3')->url($path), $user->profile_photo_url);
+    }
+
     public function test_user_cannot_upload_a_non_image_as_a_profile_photo(): void
     {
         Storage::fake('public');

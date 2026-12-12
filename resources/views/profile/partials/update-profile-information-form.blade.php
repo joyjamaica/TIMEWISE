@@ -22,11 +22,11 @@
                 <div class="profile-photo-preview">
                     <img
                         id="profile-photo-preview"
-                        src="{{ $user->profile_photo_path ? asset('storage/'.$user->profile_photo_path) : '' }}"
+                        src="{{ $user->profile_photo_url ?? '' }}"
                         alt="{{ __('Profile photo preview') }}"
-                        @if (! $user->profile_photo_path) hidden @endif
+                        @if (! $user->profile_photo_url) hidden @endif
                     >
-                    <span id="profile-photo-initials" @if ($user->profile_photo_path) hidden @endif>
+                    <span id="profile-photo-initials" @if ($user->profile_photo_url) hidden @endif>
                         {{ collect(preg_split('/\s+/', trim($user->name)))->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('') }}
                     </span>
                 </div>
