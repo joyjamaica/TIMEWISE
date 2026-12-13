@@ -14,8 +14,10 @@
     <!-- Custom Auth Stylesheet -->
     <link rel="stylesheet" href="{{ asset('css/auth.css') }}?v=3.9">
     <link rel="stylesheet" href="{{ asset('css/request-loading.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/page-motion.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/timewise-tokens.css') }}">
 </head>
-<body>
+<body class="tw-auth-grid">
 
     @include('components.request-loading-overlay')
 
@@ -281,6 +283,7 @@
         });
     </script>
     <script src="{{ asset('js/request-loading.js') }}" defer></script>
+    <script src="{{ asset('js/page-motion.js') }}" defer></script>
 
 </body>
 </html>

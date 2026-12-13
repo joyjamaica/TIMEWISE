@@ -1,8 +1,12 @@
 document.addEventListener('DOMContentLoaded', function () {
     var main = document.querySelector('.tw-app-content main');
-    if (!main) { return; }
 
     var selector = [
+        'main header',
+        'main section',
+        'main article',
+        'main aside',
+        'form',
         '.matrix-header',
         '.matrix-form-card',
         '.matrix-cell',
@@ -15,14 +19,26 @@ document.addEventListener('DOMContentLoaded', function () {
         '.pb-head',
         '.pb-prompts',
         '.pb-chat',
+        '.hero-panel',
+        '.form-panel',
+        '.auth-card',
+        '.tw-guest-card',
         '.tw-app-content main .bg-white.shadow',
         '.tw-app-content main .bg-white.shadow-sm'
     ].join(',');
-    var targets = new Set(main.children);
 
-    main.querySelectorAll(selector).forEach(function (element) {
+    var targets = new Set();
+    if (main) {
+        Array.from(main.children).forEach(function (element) {
+            targets.add(element);
+        });
+    }
+
+    document.querySelectorAll(selector).forEach(function (element) {
         targets.add(element);
     });
+
+    if (!targets.size) { return; }
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
         !('IntersectionObserver' in window)) {

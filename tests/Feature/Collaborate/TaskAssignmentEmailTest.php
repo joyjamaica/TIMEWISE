@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Collaborate;
 
+use App\Mail\TaskAssignedMail;
 use App\Models\Team;
 use App\Models\TeamMember;
 use App\Models\TeamTask;
@@ -25,12 +26,6 @@ class TaskAssignmentEmailTest extends TestCase
     {
         parent::setUp();
 
-        config([
-            'services.brevo.api_key' => 'test-api-key',
-            'services.brevo.sender_email' => 'notifications@example.test',
-            'services.brevo.sender_name' => 'TIMEWISE',
-        ]);
-
         $this->owner = User::factory()->create();
         $this->assignee = User::factory()->create();
         $this->team = Team::create([
@@ -50,12 +45,18 @@ class TaskAssignmentEmailTest extends TestCase
             'user_id' => $this->assignee->id,
             'role' => 'member',
         ]);
+
+        config([
+            'services.brevo.api_key' => 'test-brevo-api-key',
+            'services.brevo.sender_email' => 'sender@example.com',
+            'services.brevo.sender_name' => 'TIMEWISE',
+        ]);
     }
 
     public function test_task_assignment_sends_a_brevo_email(): void
     {
         Http::fake([
-            'https://api.brevo.com/v3/smtp/email' => Http::response(['messageId' => 'email-123'], 201),
+            'https://api.brevo.com/v3/smtp/email' => Http::response(['messageId' => 'test-message'], 201),
         ]);
 
         $response = $this->actingAs($this->owner)->post(
@@ -73,16 +74,19 @@ class TaskAssignmentEmailTest extends TestCase
 
         Http::assertSent(function (Request $request) {
             return $request->url() === 'https://api.brevo.com/v3/smtp/email'
-                && $request->hasHeader('api-key', 'test-api-key')
+                && $request->method() === 'POST'
+                && $request->hasHeader('api-key', 'test-brevo-api-key')
+                && $request['sender']['email'] === 'sender@example.com'
                 && $request['to'][0]['email'] === $this->assignee->email
-                && $request['subject'] === 'You have been assigned a task: Review notes';
+                && $request['subject'] === 'You have been assigned a task: Review notes'
+                && str_contains($request['htmlContent'], 'Team task assignment');
         });
     }
 
     public function test_email_is_sent_when_assignee_changes_but_not_for_other_edits(): void
     {
         Http::fake([
-            'https://api.brevo.com/v3/smtp/email' => Http::response(['messageId' => 'email-123'], 201),
+            'https://api.brevo.com/v3/smtp/email' => Http::response(['messageId' => 'test-message'], 201),
         ]);
 
         $task = $this->team->tasks()->create($this->taskData([
@@ -102,13 +106,36 @@ class TaskAssignmentEmailTest extends TestCase
             ])
         )->assertRedirect();
 
-        Http::assertSentCount(1);
+        $this->assertCount(1, Http::recorded());
     }
 
-    public function test_assignment_is_saved_and_failure_is_reported_when_brevo_rejects_email(): void
+    public function test_assignment_email_renders_the_branded_task_details_safely(): void
+    {
+        $task = $this->team->tasks()->create($this->taskData([
+            'title' => '<script>alert(1)</script>',
+            'description' => "Review the chapter notes.\nBring questions.",
+            'created_by' => $this->owner->id,
+        ]));
+
+        $html = (new TaskAssignedMail($task, $this->assignee))->render();
+
+        $this->assertStringContainsString('TIMEWISE', $html);
+        $this->assertStringContainsString('Team task assignment', $html);
+        $this->assertStringContainsString('Study Team', $html);
+        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $html);
+        $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
+        $this->assertStringContainsString('December 10, 2026', $html);
+        $this->assertStringContainsString('Open TIMEWISE', $html);
+        $this->assertStringContainsString('Bring questions.', $html);
+    }
+
+    public function test_assignment_is_saved_and_failure_is_reported_when_brevo_api_fails(): void
     {
         Http::fake([
-            'https://api.brevo.com/v3/smtp/email' => Http::response(['message' => 'Rejected'], 400),
+            'https://api.brevo.com/v3/smtp/email' => Http::response([
+                'code' => 'unauthorized',
+                'message' => 'Invalid API key',
+            ], 401),
         ]);
 
         $this->actingAs($this->owner)->post(

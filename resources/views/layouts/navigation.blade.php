@@ -204,8 +204,8 @@
 
             <a href="{{ route('profile.edit') }}" class="tw-profile-btn" title="Edit profile">
                 <span class="tw-avatar" aria-hidden="true">
-                    @if ($user?->profile_photo_path)
-                        <img src="{{ asset('storage/'.$user->profile_photo_path) }}" alt="">
+                    @if ($user?->profile_photo_url)
+                        <img src="{{ $user->profile_photo_url }}" alt="">
                     @else
                         {{ $initials }}
                     @endif

@@ -89,7 +89,15 @@ class AnalyticsController extends Controller
             'ended_at' => now(), 'duration_seconds' => $seconds, 'updated_at' => now(),
         ]);
 
-        return response()->json(['message' => 'Focus session saved.', 'duration_seconds' => $seconds]);
+        $totalFocusSeconds = (int) DB::table('focus_sessions')
+            ->where('user_id', $request->user()->id)
+            ->sum('duration_seconds');
+
+        return response()->json([
+            'message' => 'Focus session saved.',
+            'duration_seconds' => $seconds,
+            'total_focus_seconds' => $totalFocusSeconds,
+        ]);
     }
 
     private function currentStreak(array $dates): int

@@ -15,7 +15,7 @@
     max-width: none;
     margin: 0;
     padding: 20px clamp(16px, 2.5vw, 40px);
-    background: var(--tw-bg);
+    background: transparent;
     color: var(--espresso);
     font: 14px var(--tw-font);
     box-sizing: border-box;

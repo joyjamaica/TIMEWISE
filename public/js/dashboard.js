@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', function () {
         clockLoop();
     }
 
-    // 2. Up Next countdown (real timestamps from calendar_schedules) -----
+    // 2. Up Next countdown (real timestamps from the saved schedule) -----
     var card = document.getElementById('twClass');
     if (card) {
         var countdown = document.getElementById('twCountdown');

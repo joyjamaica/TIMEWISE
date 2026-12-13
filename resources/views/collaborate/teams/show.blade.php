@@ -3,6 +3,7 @@
 @section('content')
 <link rel="stylesheet" href="{{ asset('css/collaborate.css') }}">
 <div class="clb">
+    <a href="{{ route('collaborate.index') }}" class="clb-back">← Back to Collaborate</a>
 
     <header class="clb-head">
         <div>
@@ -175,7 +176,7 @@
 
     taskBoard.querySelectorAll('.clb-task').forEach(card => {
         card.addEventListener('dragstart', event => {
-            if (event.target.closest('button, a, select, input, textarea, form')) {
+            if (card.dataset.canDrag !== 'true' || event.target.closest('button, a, select, input, textarea, form')) {
                 event.preventDefault();
                 return;
             }
@@ -188,6 +189,7 @@
 
         card.addEventListener('dragend', () => {
             card.classList.remove('is-dragging');
+            if (draggedTask === card) draggedTask = null;
             taskBoard.querySelectorAll('.clb-col.is-drop-target').forEach(column => {
                 column.classList.remove('is-drop-target');
             });

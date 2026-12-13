@@ -2,9 +2,12 @@
 
 namespace App\Services;
 
+use App\Mail\TaskAssignedMail;
 use App\Models\TeamTask;
 use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -15,8 +18,8 @@ class BrevoService
         $apiKey = config('services.brevo.api_key');
         $senderEmail = config('services.brevo.sender_email');
 
-        if (! $apiKey || ! $senderEmail) {
-            Log::error('Brevo task assignment email is not configured.', [
+        if (!$apiKey || !$senderEmail) {
+            Log::error('Brevo task assignment email is missing API credentials or a sender address.', [
                 'task_id' => $task->id,
                 'assignee_id' => $assignee->id,
             ]);
@@ -24,53 +27,37 @@ class BrevoService
             return false;
         }
 
-        $task->loadMissing('team');
-
-        $content = '<p>Hi '.e($assignee->name).',</p>'
-            .'<p>You have been assigned a task in '.e($task->team->name).':</p>'
-            .'<p><strong>'.e($task->title).'</strong></p>';
-
-        if ($task->due_date) {
-            $content .= '<p>Due date: '.e($task->due_date->format('F j, Y')).'</p>';
-        }
-
-        if ($task->description) {
-            $content .= '<p>'.nl2br(e($task->description)).'</p>';
-        }
-
-        $content .= '<p>Sign in to TIMEWISE to view the task.</p>';
+        $mail = new TaskAssignedMail($task, $assignee);
 
         try {
-            $response = Http::timeout(10)
+            Http::timeout(15)
                 ->withHeaders(['api-key' => $apiKey])
                 ->post('https://api.brevo.com/v3/smtp/email', [
                     'sender' => [
-                        'email' => $senderEmail,
                         'name' => config('services.brevo.sender_name'),
+                        'email' => $senderEmail,
                     ],
                     'to' => [[
                         'email' => $assignee->email,
                         'name' => $assignee->name,
                     ]],
-                    'subject' => 'You have been assigned a task: '.$task->title,
-                    'htmlContent' => $content,
-                ]);
-        } catch (ConnectionException $exception) {
-            Log::error('Brevo task assignment email request failed to connect.', [
+                    'subject' => $mail->subject,
+                    'htmlContent' => $mail->render(),
+                ])
+                ->throw();
+        } catch (ConnectionException | RequestException $exception) {
+            $context = [
                 'task_id' => $task->id,
                 'assignee_id' => $assignee->id,
                 'error' => $exception->getMessage(),
-            ]);
+            ];
 
-            return false;
-        }
+            if ($exception instanceof RequestException) {
+                $context['http_status'] = $exception->response->status();
+                $context['brevo_response'] = $exception->response->json();
+            }
 
-        if (! $response->successful()) {
-            Log::error('Brevo rejected the task assignment email.', [
-                'task_id' => $task->id,
-                'assignee_id' => $assignee->id,
-                'http_status' => $response->status(),
-            ]);
+            Log::error('Brevo task assignment email failed through the API.', $context);
 
             return false;
         }

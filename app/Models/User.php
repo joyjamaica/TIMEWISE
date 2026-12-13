@@ -1,11 +1,14 @@
+
 <?php
 
 namespace App\Models;
 
+use App\Services\SupabaseProfilePhotoStorage;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
@@ -49,6 +52,9 @@ class User extends Authenticatable
         'deleted_at' => 'datetime',
     ];
 
+    /**
+     * Check if the account is within the recovery period.
+     */
     public function isWithinAccountRecoveryPeriod(): bool
     {
         $scheduledDeletionAt = $this->scheduledDeletionAt();
@@ -56,8 +62,27 @@ class User extends Authenticatable
         return $scheduledDeletionAt !== null && $scheduledDeletionAt->isFuture();
     }
 
+    /**
+     * Get the scheduled permanent deletion date.
+     */
     public function scheduledDeletionAt(): ?Carbon
     {
         return $this->deleted_at?->copy()->addDays(self::ACCOUNT_RECOVERY_DAYS);
+    }
+
+    /**
+     * Get the user's profile photo URL.
+     */
+    public function getProfilePhotoUrlAttribute(): ?string
+    {
+        if (!$this->profile_photo_path) {
+            return null;
+        }
+
+        $disk = config('filesystems.profile_photos_disk', 'public');
+
+        return $disk === 'supabase'
+            ? app(SupabaseProfilePhotoStorage::class)->url($this->profile_photo_path)
+            : Storage::disk($disk)->url($this->profile_photo_path);
     }
 }

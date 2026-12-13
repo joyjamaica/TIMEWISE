@@ -4,7 +4,7 @@
 .pb { --pb-bg: var(--tw-bg); --pb-card: var(--tw-card); --pb-ink: var(--tw-ink); --pb-muted: var(--tw-muted); --pb-line: var(--tw-line);
       --pb-tint: var(--tw-peach-soft); --pb-chip: var(--tw-peach-soft); --pb-accent: var(--tw-peach); --pb-brand: var(--tw-clay);
       --pb-user: var(--tw-brown-deep); --pb-err: var(--tw-red);
-      font-family: var(--tw-font); color: var(--pb-ink); background: var(--pb-bg);
+      font-family: var(--tw-font); color: var(--pb-ink); background: transparent;
       max-width: none; margin: 0; padding: 40px clamp(16px, 2.5vw, 40px) 48px; }
 .pb *, .pb *::before, .pb *::after { box-sizing: border-box; }
 .pb-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:28px; }
