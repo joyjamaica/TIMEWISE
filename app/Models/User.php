@@ -1,3 +1,4 @@
+
 <?php
 
 namespace App\Models;
@@ -9,10 +10,15 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
+
+    public const ACCOUNT_RECOVERY_DAYS = 30;
+    public const PENDING_DELETION_SESSION_KEY = 'pending_deletion_user_id';
 
     /**
      * The attributes that are mass assignable.
@@ -43,11 +49,33 @@ class User extends Authenticatable
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'deleted_at' => 'datetime',
     ];
 
+    /**
+     * Check if the account is within the recovery period.
+     */
+    public function isWithinAccountRecoveryPeriod(): bool
+    {
+        $scheduledDeletionAt = $this->scheduledDeletionAt();
+
+        return $scheduledDeletionAt !== null && $scheduledDeletionAt->isFuture();
+    }
+
+    /**
+     * Get the scheduled permanent deletion date.
+     */
+    public function scheduledDeletionAt(): ?Carbon
+    {
+        return $this->deleted_at?->copy()->addDays(self::ACCOUNT_RECOVERY_DAYS);
+    }
+
+    /**
+     * Get the user's profile photo URL.
+     */
     public function getProfilePhotoUrlAttribute(): ?string
     {
-        if (! $this->profile_photo_path) {
+        if (!$this->profile_photo_path) {
             return null;
         }
 
