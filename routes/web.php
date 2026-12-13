@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\Auth\GoogleController;
-use App\Http\Controllers\AccountRecoveryController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\MatrixController;
 use App\Http\Controllers\ProfileController;
@@ -24,13 +23,6 @@ use App\Http\Controllers\AnalyticsController;
 Route::get('/', function () {
     return redirect()->route('login');
 });
-
-Route::get('/account/recovery', [AccountRecoveryController::class, 'show'])
-    ->name('account.recovery');
-Route::post('/account/recovery/restore', [AccountRecoveryController::class, 'restore'])
-    ->name('account.recovery.restore');
-Route::post('/account/recovery/continue', [AccountRecoveryController::class, 'continueDeletion'])
-    ->name('account.recovery.continue');
 
 Route::get('/dashboard', [DashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])

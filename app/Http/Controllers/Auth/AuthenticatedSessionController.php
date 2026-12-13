@@ -25,17 +25,11 @@ class AuthenticatedSessionController extends Controller
      */
     public function store(LoginRequest $request): RedirectResponse
     {
-        $accountPendingDeletion = $request->authenticate();
+        $request->authenticate();
 
         $request->session()->regenerate();
 
-        if ($accountPendingDeletion) {
-            return redirect()->route('account.recovery');
-        }
-
-        $redirect = redirect()->intended(RouteServiceProvider::HOME);
-
-        return $redirect;
+        return redirect()->intended(RouteServiceProvider::HOME);
     }
 
     /**
