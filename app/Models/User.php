@@ -8,12 +8,14 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
-    public const ACCOUNT_RECOVERY_DAYS = 7;
+    public const ACCOUNT_RECOVERY_DAYS = 30;
+    public const PENDING_DELETION_SESSION_KEY = 'pending_deletion_user_id';
 
     /**
      * The attributes that are mass assignable.
@@ -49,7 +51,13 @@ class User extends Authenticatable
 
     public function isWithinAccountRecoveryPeriod(): bool
     {
-        return $this->deleted_at !== null
-            && $this->deleted_at->gt(now()->subDays(self::ACCOUNT_RECOVERY_DAYS));
+        $scheduledDeletionAt = $this->scheduledDeletionAt();
+
+        return $scheduledDeletionAt !== null && $scheduledDeletionAt->isFuture();
+    }
+
+    public function scheduledDeletionAt(): ?Carbon
+    {
+        return $this->deleted_at?->copy()->addDays(self::ACCOUNT_RECOVERY_DAYS);
     }
 }
