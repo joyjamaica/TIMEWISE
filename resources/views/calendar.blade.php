@@ -182,21 +182,6 @@
                     Loading week...
                 </span>
             </div>
-
-            <div class="flex items-center gap-3 text-sm font-semibold text-[#2B2621]">
-                Auto-Block Study Time
-
-                <button
-                    id="autoBlockToggle"
-                    type="button"
-                    class="w-11 h-6 rounded-full transition-colors relative flex items-center bg-[#A38A73]"
-                >
-                    <div
-                        id="autoBlockKnob"
-                        class="w-4 h-4 bg-white rounded-full shadow-sm absolute transition-transform duration-200 translate-x-6"
-                    ></div>
-                </button>
-            </div>
         </div>
 
         <!-- Conflict Banner -->
@@ -465,7 +450,6 @@
             let currentWeekStart = getMonday(new Date());
             let selectedDate = new Date();
             let selectedFile = null;
-            let autoBlockEnabled = true;
 
             const weekdays = [
                 'Monday',
@@ -1047,24 +1031,6 @@
                     uploadPrompt.classList.add('hidden');
                     fileSelectedDisplay.classList.remove('hidden');
                     errorBox.classList.add('hidden');
-                }
-            });
-
-            // Auto-block toggle
-            const autoBlockToggle = document.getElementById('autoBlockToggle');
-            const autoBlockKnob = document.getElementById('autoBlockKnob');
-
-            autoBlockToggle.addEventListener('click', () => {
-                autoBlockEnabled = !autoBlockEnabled;
-
-                if (autoBlockEnabled) {
-                    autoBlockToggle.classList.remove('bg-[#D4C9C0]');
-                    autoBlockToggle.classList.add('bg-[#A38A73]');
-                    autoBlockKnob.style.transform = 'translateX(24px)';
-                } else {
-                    autoBlockToggle.classList.remove('bg-[#A38A73]');
-                    autoBlockToggle.classList.add('bg-[#D4C9C0]');
-                    autoBlockKnob.style.transform = 'translateX(4px)';
                 }
             });
 

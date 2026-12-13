@@ -53,6 +53,18 @@
 
                             <h3 class="fw-bold mb-4 text-espresso">Login</h3>
 
+                            @if(session('status'))
+                                <div class="alert alert-success mb-4 py-2 px-3 small rounded-3">
+                                    {{ session('status') }}
+                                </div>
+                            @endif
+
+                            @if(session('success'))
+                                <div class="alert alert-success mb-4 py-2 px-3 small rounded-3">
+                                    {{ session('success') }}
+                                </div>
+                            @endif
+
                             <!-- Validation Errors -->
                             @if($errors->any())
                                 <div class="alert alert-danger mb-4 py-2 px-3 small rounded-3 d-flex align-items-start">

@@ -96,7 +96,7 @@
             <div class="tw-dash-col">
 
                 {{-- TODAY'S FOCUS --}}
-                <article class="tw-dash-card tw-dash-panel">
+                <article id="twPlanYourDayCard" class="tw-dash-card tw-dash-panel">
                     <header class="tw-dash-panel-head">
                         <div>
                             <p class="tw-dash-eyebrow">Plan your day</p>
