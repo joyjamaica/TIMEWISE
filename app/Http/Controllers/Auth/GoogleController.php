@@ -4,8 +4,9 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\AccountDeletionService;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 use Laravel\Socialite\Facades\Socialite;
 
 class GoogleController extends Controller
@@ -15,7 +16,7 @@ class GoogleController extends Controller
         return Socialite::driver('google')->redirect();
     }
 
-    public function handleGoogleCallback()
+    public function handleGoogleCallback(Request $request, AccountDeletionService $accountDeletionService)
     {
         $googleUser = Socialite::driver('google')->user();
 
@@ -23,15 +24,22 @@ class GoogleController extends Controller
 
         if ($user && $user->trashed()) {
             if (! $user->isWithinAccountRecoveryPeriod()) {
-                $profilePhotoPath = $user->profile_photo_path;
-                $user->forceDelete();
-                if ($profilePhotoPath) {
-                    Storage::disk('public')->delete($profilePhotoPath);
-                }
-                $user = null;
-            } else {
-                $user->restore();
+                $accountDeletionService->permanentlyDeleteIfExpired($user);
+                Auth::guard('web')->logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                return redirect()->route('login')->withErrors([
+                    'email' => 'This account has passed the 30-day recovery period and was permanently deleted.',
+                ]);
             }
+
+            Auth::guard('web')->logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            $request->session()->put(User::PENDING_DELETION_SESSION_KEY, $user->getKey());
+
+            return redirect()->route('account.recovery');
         }
 
         if (! $user) {
@@ -43,7 +51,9 @@ class GoogleController extends Controller
             ]);
         }
 
+        $request->session()->forget(User::PENDING_DELETION_SESSION_KEY);
         Auth::login($user);
+        $request->session()->regenerate();
 
         return redirect()->intended('/dashboard');
     }
