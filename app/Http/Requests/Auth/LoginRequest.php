@@ -3,11 +3,11 @@
 namespace App\Http\Requests\Auth;
 
 use App\Models\User;
+use App\Services\AccountDeletionService;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -51,19 +51,14 @@ class LoginRequest extends FormRequest
 
             if ($deletedUser && Hash::check($this->input('password'), $deletedUser->password)) {
                 if (! $deletedUser->isWithinAccountRecoveryPeriod()) {
-                    $profilePhotoPath = $deletedUser->profile_photo_path;
-                    $deletedUser->forceDelete();
-                    if ($profilePhotoPath) {
-                        Storage::disk('public')->delete($profilePhotoPath);
-                    }
+                    app(AccountDeletionService::class)->permanentlyDeleteIfExpired($deletedUser);
 
                     throw ValidationException::withMessages([
-                        'email' => 'This account has passed the 7-day recovery period and was permanently deleted.',
+                        'email' => 'This account has passed the 30-day recovery period and was permanently deleted.',
                     ]);
                 }
 
-                $deletedUser->restore();
-                Auth::login($deletedUser, $this->boolean('remember'));
+                $this->session()->put(User::PENDING_DELETION_SESSION_KEY, $deletedUser->getKey());
                 RateLimiter::clear($this->throttleKey());
 
                 return true;
