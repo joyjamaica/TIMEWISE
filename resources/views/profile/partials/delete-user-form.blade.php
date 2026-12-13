@@ -2,7 +2,7 @@
     <header class="profile-delete-header">
         <h2>{{ __('Close account') }}</h2>
         <p>
-            {{ __('Your account will be kept for 7 days so you can recover it by signing in. After 7 days, all of your resources and data will be permanently deleted.') }}
+            {{ __('Your account will be kept for 30 days so you can recover it by signing in. After 30 days, all of your resources and data will be permanently deleted.') }}
         </p>
     </header>
 
@@ -21,7 +21,7 @@
             </h2>
 
             <p class="mt-1 text-sm text-gray-600">
-                {{ __('Your account will be recoverable for 7 days after deletion. Please enter your password to confirm.') }}
+                {{ __('Your account will be recoverable for 30 days after deletion. Enter your password to verify your identity. If you signed up with Google and have not set a password, use Forgot password on the login page first.') }}
             </p>
 
             <div class="mt-6">
