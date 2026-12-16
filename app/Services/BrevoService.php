@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\Mail\AccountDeletionCodeMail;
 use App\Mail\TaskAssignedMail;
 use App\Models\TeamTask;
 use App\Models\User;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -15,19 +17,34 @@ class BrevoService
 {
     public function sendTaskAssignedEmail(TeamTask $task, User $assignee): bool
     {
+        $mail = new TaskAssignedMail($task, $assignee);
+
+        return $this->send($mail, $assignee, 'task assignment', [
+            'task_id' => $task->id,
+            'assignee_id' => $assignee->id,
+        ]);
+    }
+
+    public function sendAccountDeletionCode(User $user, string $code): bool
+    {
+        return $this->send(
+            new AccountDeletionCodeMail($user, $code),
+            $user,
+            'account deletion verification',
+            ['user_id' => $user->getKey()]
+        );
+    }
+
+    private function send(Mailable $mail, User $recipient, string $purpose, array $context): bool
+    {
         $apiKey = config('services.brevo.api_key');
         $senderEmail = config('services.brevo.sender_email');
 
-        if (!$apiKey || !$senderEmail) {
-            Log::error('Brevo task assignment email is missing API credentials or a sender address.', [
-                'task_id' => $task->id,
-                'assignee_id' => $assignee->id,
-            ]);
+        if (! $apiKey || ! $senderEmail) {
+            Log::error("Brevo {$purpose} email is missing API credentials or a sender address.", $context);
 
             return false;
         }
-
-        $mail = new TaskAssignedMail($task, $assignee);
 
         try {
             Http::timeout(15)
@@ -38,26 +55,22 @@ class BrevoService
                         'email' => $senderEmail,
                     ],
                     'to' => [[
-                        'email' => $assignee->email,
-                        'name' => $assignee->name,
+                        'email' => $recipient->email,
+                        'name' => $recipient->name,
                     ]],
                     'subject' => $mail->subject,
                     'htmlContent' => $mail->render(),
                 ])
                 ->throw();
         } catch (ConnectionException | RequestException $exception) {
-            $context = [
-                'task_id' => $task->id,
-                'assignee_id' => $assignee->id,
-                'error' => $exception->getMessage(),
-            ];
+            $context['error'] = $exception->getMessage();
 
             if ($exception instanceof RequestException) {
                 $context['http_status'] = $exception->response->status();
                 $context['brevo_response'] = $exception->response->json();
             }
 
-            Log::error('Brevo task assignment email failed through the API.', $context);
+            Log::error("Brevo {$purpose} email failed through the API.", $context);
 
             return false;
         }
