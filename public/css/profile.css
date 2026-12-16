@@ -595,12 +595,24 @@
     font-family: inherit;
     font-size: 11px;
     font-weight: 700;
-    transition: background .18s ease, border-color .18s ease;
+    transition: background .18s ease, border-color .18s ease, transform .18s ease, box-shadow .18s ease;
 }
 
 .profile-delete-button:hover {
     border-color: #dba99c;
     background: #fff0ec;
+    box-shadow: 0 5px 12px rgba(118, 61, 50, .12);
+    transform: translateY(-1px);
+}
+
+.profile-delete-button:active {
+    box-shadow: none;
+    transform: translateY(0) scale(.98);
+}
+
+.profile-delete-button:focus-visible {
+    outline: 2px solid #963f31;
+    outline-offset: 3px;
 }
 
 .profile-footer {
@@ -705,6 +717,11 @@
     .profile-aside-card > a span,
     .profile-delete-button {
         transition: none;
+    }
+
+    .profile-delete-button:hover,
+    .profile-delete-button:active {
+        transform: none;
     }
 }
 
