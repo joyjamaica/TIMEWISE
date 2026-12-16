@@ -9,13 +9,10 @@ use App\Services\SupabaseProfilePhotoStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-<<<<<<< HEAD
-=======
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
->>>>>>> 79ea519 (implemented the delete function for the system)
 use Illuminate\Support\Facades\Redirect;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
@@ -116,11 +113,7 @@ class ProfileController extends Controller
     /**
      * Delete the user's account.
      */
-<<<<<<< HEAD
     public function destroy(Request $request, SupabaseProfilePhotoStorage $supabaseStorage): RedirectResponse
-=======
-    public function destroy(Request $request): RedirectResponse
->>>>>>> 79ea519 (implemented the delete function for the system)
     {
         if (! $request->has('verification_method')) {
             $request->merge([
@@ -138,18 +131,19 @@ class ProfileController extends Controller
         $profilePhotoPath = $user->profile_photo_path;
         $profilePhotoDisk = config('filesystems.profile_photos_disk', 'public');
 
-<<<<<<< HEAD
-=======
         if ($validated['verification_method'] === 'password') {
             Auth::guard('web')->logoutOtherDevices($validated['password']);
         } else {
             $this->verifyDeletionCode($user, $validated['verification_code']);
         }
 
->>>>>>> 79ea519 (implemented the delete function for the system)
         Auth::logout();
 
-        $user->delete();
+        DB::transaction(function () use ($user): void {
+            $user->tokens()->delete();
+            $user->delete();
+        });
+
         if ($profilePhotoPath) {
             $this->deleteProfilePhoto($profilePhotoDisk, $profilePhotoPath, $supabaseStorage);
         }
@@ -160,8 +154,6 @@ class ProfileController extends Controller
         return Redirect::to('/');
     }
 
-<<<<<<< HEAD
-=======
     private function verifyDeletionCode(User $user, string $code): void
     {
         $attemptKey = 'account-deletion-code-attempts:'.$user->getKey();
@@ -191,10 +183,6 @@ class ProfileController extends Controller
         return 'account-deletion-code:'.$user->getKey();
     }
 
-    /**
-     * Delete the user's profile photo.
-     */
->>>>>>> 79ea519 (implemented the delete function for the system)
     private function deleteProfilePhoto(
         string $disk,
         string $path,

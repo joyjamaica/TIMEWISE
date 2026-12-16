@@ -2,7 +2,7 @@
     <header class="profile-delete-header">
         <h2>{{ __('Close account') }}</h2>
         <p>
-            {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Before deleting your account, please download any data or information that you wish to retain.') }}
+            {{ __('Deleting your account permanently removes your account and its personal resources. Download any information you wish to retain before continuing.') }}
         </p>
     </header>
 
@@ -23,14 +23,9 @@
                 </h2>
 
                 <p class="mt-1 text-sm text-gray-600">
-                    {{ __('Your account will be recoverable for 30 days after deletion. Confirm with your password or a code sent to your account email.') }}
+                    {{ __('This permanently deletes your account and personal resources. Confirm with your password or a code sent to your account email.') }}
                 </p>
 
-<<<<<<< HEAD
-            <p class="mt-1 text-sm text-gray-600">
-                {{ __('Once your account is deleted, all of its resources and data will be permanently deleted. Please enter your password to confirm you would like to permanently delete your account.') }}
-            </p>
-=======
                 <div class="mt-6 flex flex-wrap gap-4">
                     <label class="inline-flex items-center gap-2">
                         <input type="radio" value="password" x-model="verificationMethod">
@@ -41,7 +36,6 @@
                         <span>{{ __('Email me a code') }}</span>
                     </label>
                 </div>
->>>>>>> 79ea519 (implemented the delete function for the system)
 
                 <div x-show="verificationMethod === 'password'" x-cloak>
                     <form method="post" action="{{ route('profile.destroy') }}" class="mt-6">

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -166,10 +167,7 @@ class ProfileTest extends TestCase
             ->assertRedirect('/');
 
         $this->assertGuest();
-<<<<<<< HEAD
-        $this->assertNull($user->fresh());
-=======
-        $this->assertSoftDeleted('users', ['id' => $user->id]);
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
     }
 
     public function test_user_can_delete_their_account_with_an_email_verification_code(): void
@@ -182,9 +180,9 @@ class ProfileTest extends TestCase
             'verification_code' => $code,
         ]);
 
-        $response->assertSessionHasNoErrors()->assertRedirect(route('login'));
+        $response->assertSessionHasNoErrors()->assertRedirect('/');
         $this->assertGuest();
-        $this->assertSoftDeleted('users', ['id' => $user->id]);
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
     }
 
     public function test_incorrect_email_verification_code_does_not_delete_the_account(): void
@@ -202,8 +200,7 @@ class ProfileTest extends TestCase
             ->assertSessionHasErrorsIn('userDeletion', 'verification_code')
             ->assertRedirect(route('profile.edit'));
 
-        $this->assertNotNull($user->fresh());
-        $this->assertDatabaseHas('users', ['id' => $user->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('users', ['id' => $user->id]);
     }
 
     public function test_verification_code_email_failure_does_not_delete_the_account(): void
@@ -224,52 +221,39 @@ class ProfileTest extends TestCase
             ->assertSessionHasErrorsIn('userDeletion', 'verification_code')
             ->assertRedirect(route('profile.edit'));
 
-        $this->assertDatabaseHas('users', ['id' => $user->id, 'deleted_at' => null]);
+        $this->assertDatabaseHas('users', ['id' => $user->id]);
     }
 
-    public function test_account_deletion_revokes_api_tokens_and_keeps_user_data_until_recovery_period_expires(): void
+    public function test_account_deletion_revokes_tokens_and_cascades_through_team_owned_data(): void
     {
         $user = User::factory()->create();
         $token = $user->createToken('test-device');
-        $originalPasswordHash = $user->getAuthPassword();
         $now = now();
 
-        $taskId = DB::table('tasks')->insertGetId([
-            'user_id' => $user->id,
-            'title' => 'Study task',
-            'priority' => 'High',
-            'difficulty' => 'Moderate',
-            'is_completed' => false,
+        $teamId = DB::table('teams')->insertGetId([
+            'name' => 'Owned study team',
+            'visibility' => 'private',
+            'owner_id' => $user->id,
+            'invite_code' => 'OWNED123',
             'created_at' => $now,
             'updated_at' => $now,
         ]);
-        $scheduleId = DB::table('semester_class_schedules')->insertGetId([
+        DB::table('team_members')->insert([
+            'team_id' => $teamId,
             'user_id' => $user->id,
-            'semester_start' => $now->toDateString(),
-            'semester_end' => $now->copy()->addMonths(4)->toDateString(),
-            'classes' => json_encode([]),
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
-        $completionId = DB::table('task_completion_logs')->insertGetId([
-            'user_id' => $user->id,
-            'task_title' => 'Completed study task',
-            'completed_at' => $now,
+            'role' => 'owner',
             'created_at' => $now,
             'updated_at' => $now,
         ]);
 
         $this->actingAs($user)->delete('/profile', [
             'password' => 'password',
-        ])->assertRedirect(route('login'));
+        ])->assertRedirect('/');
 
         $this->assertDatabaseMissing('personal_access_tokens', ['id' => $token->accessToken->id]);
-        $this->assertSoftDeleted('users', ['id' => $user->id]);
-        $this->assertNotSame($originalPasswordHash, $user->fresh()->getAuthPassword());
-        $this->assertDatabaseHas('tasks', ['id' => $taskId, 'user_id' => $user->id]);
-        $this->assertDatabaseHas('semester_class_schedules', ['id' => $scheduleId, 'user_id' => $user->id]);
-        $this->assertDatabaseHas('task_completion_logs', ['id' => $completionId, 'user_id' => $user->id]);
->>>>>>> 79ea519 (implemented the delete function for the system)
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+        $this->assertDatabaseMissing('teams', ['id' => $teamId]);
+        $this->assertDatabaseMissing('team_members', ['team_id' => $teamId]);
     }
 
     public function test_correct_password_must_be_provided_to_delete_account(): void
@@ -287,7 +271,7 @@ class ProfileTest extends TestCase
             ->assertSessionHasErrorsIn('userDeletion', 'password')
             ->assertRedirect('/profile');
 
-        $this->assertNotNull($user->fresh());
+        $this->assertDatabaseHas('users', ['id' => $user->id]);
     }
 
     private function requestDeletionCode(User $user): string
